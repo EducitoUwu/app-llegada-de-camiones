@@ -24,7 +24,7 @@ function tarjeta(l, ahora) {
   if (l.tipo === "recarga") {
     const titulo = el("div", "titulo", l.camion);
     if (l.prioridad) titulo.append(el("span", "sello-prioridad", "★ PRIORIDAD"));
-    izq.append(titulo, el("div", "detalle", l.origen));
+    izq.append(titulo);
   } else {
     izq.append(el("div", "titulo", `${l.pallets} pallets`), el("div", "detalle", "Desde Centro Logístico"));
   }
