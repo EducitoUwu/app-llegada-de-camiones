@@ -1,4 +1,5 @@
 import { CONFIG } from "./config.js";
+import { extraerCoords, geocodificar } from "./geocodificar.js";
 import { actualizarLlegada, agregarLlegada, eliminarLlegada, suscribirLlegadas, vigentes } from "./store.js";
 import {
   avisoDemo, boton, campoCamion, el, faltan, hora, listaAvisos, mensaje, normalizarCamion, numeroCamion,
@@ -94,18 +95,12 @@ btnBuscar.addEventListener("click", buscar);
 async function buscar() {
   const texto = inUbicacion.value.trim();
   if (!texto) return;
-  const c = parseCoords(texto);
-  if (c) return fijarPunto(c.lat, c.lng, null);
-  if (proveedor !== "ors") {
-    mensaje(msg, "Toca el mapa para marcar dónde está el camión.", "info");
-    return;
-  }
   btnBuscar.disabled = true;
-  mensaje(msg, "Buscando…", "info");
+  mensaje(msg, "Buscando ubicación… (puede tardar unos segundos)", "info");
   try {
-    const r = await orsGeocodificar(texto);
+    const r = await geocodificar(texto);
     await fijarPunto(r.lat, r.lng, r.etiqueta);
-    mensaje(msg, "Revisa en el mapa que el punto sea correcto. Si no, toca el lugar exacto.", "info");
+    mensaje(msg, `Ubicación encontrada (${r.precision}). Revisa el mapa; si no es correcto, toca el lugar exacto.`, "info");
   } catch (err) {
     mensaje(msg, err.message, "error");
   } finally {
@@ -114,12 +109,6 @@ async function buscar() {
 }
 
 // ============================================================ Cálculo de ruta
-/** Si el texto son coordenadas "-29.95, -71.34" (copiadas de Google Maps) devuelve {lat, lng}. */
-function parseCoords(texto) {
-  const m = texto.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);
-  return m ? { lat: +m[1], lng: +m[2] } : null;
-}
-
 const conRegion = (texto) =>
   /chile|coquimbo|serena/i.test(texto) ? texto : texto + CONFIG.sufijoDireccion;
 
@@ -136,22 +125,6 @@ async function orsJson(url) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error?.message ?? data.error ?? `HTTP ${res.status}`);
   return data;
-}
-
-async function orsGeocodificar(texto) {
-  const p = new URLSearchParams({
-    api_key: CONFIG.orsApiKey,
-    text: conRegion(texto),
-    "boundary.country": "CL",
-    "focus.point.lat": CONFIG.destino.lat,
-    "focus.point.lon": CONFIG.destino.lng,
-    size: "1",
-  });
-  const data = await orsJson(`${HEIGIT}/pelias/v1/search?${p}`);
-  const f = data.features?.[0];
-  if (!f) throw new Error("No se encontró esa dirección. Toca el mapa donde está el camión.");
-  const [lng, lat] = f.geometry.coordinates;
-  return { lat, lng, etiqueta: f.properties?.label ?? texto };
 }
 
 async function orsReverso(lat, lng) {
@@ -215,8 +188,8 @@ form.addEventListener("submit", async (e) => {
   if (!camion || !texto) return;
 
   // Coordenadas pegadas en el campo cuentan como punto.
-  if (!punto && parseCoords(texto)) {
-    const c = parseCoords(texto);
+  if (!punto && extraerCoords(texto)) {
+    const c = extraerCoords(texto);
     await fijarPunto(c.lat, c.lng, null);
   }
 
