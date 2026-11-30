@@ -150,6 +150,29 @@ button:disabled { opacity: .5; cursor: progress; }
 .tarjeta.llegando .detalle { color: rgba(255, 255, 255, .85); }
 .pantalla .vacio { color: var(--suave); font-size: 20px; }
 
+/* Prioridad: tarjeta dorada con estrella */
+.tarjeta.prioridad {
+  background: linear-gradient(135deg, #fff9e3 0%, #ffefb8 100%);
+  border: 3px solid #d4a017; border-left: 10px solid #b8860b;
+  box-shadow: 0 0 0 3px rgba(212, 160, 23, .25), 0 4px 14px rgba(184, 134, 11, .3);
+}
+.tarjeta.prioridad.llegando { background: var(--verde); border-color: #d4a017; border-left-color: #b8860b; }
+.titulo .sello-prioridad {
+  display: inline-block; vertical-align: middle; margin-left: 12px; padding: 4px 12px; border-radius: 999px;
+  background: linear-gradient(135deg, #f5c542 0%, #d4a017 100%); color: #4a3500;
+  font-size: 16px; font-weight: 800; letter-spacing: .5px; box-shadow: 0 1px 3px rgba(0, 0, 0, .2);
+}
+
+/* Casilla de prioridad en Distribución */
+.check-prioridad {
+  display: flex; align-items: center; gap: 12px; font-weight: 400; cursor: pointer;
+  padding: 12px 14px; border: 1px solid var(--borde); border-radius: 8px; background: #fff;
+}
+.check-prioridad input { width: 22px; height: 22px; accent-color: #d4a017; flex-shrink: 0; }
+.check-prioridad strong { color: #9a7000; }
+.check-prioridad:has(input:checked) { background: #fff6d6; border-color: #d4a017; }
+.editor .check-prioridad { padding: 8px 10px; }
+
 @media (max-width: 800px) {
   .columnas { grid-template-columns: 1fr; padding: 16px; }
   .cabecera { padding: 14px 16px; }

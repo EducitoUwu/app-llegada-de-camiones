@@ -10,6 +10,7 @@ const form = document.getElementById("form");
 const inCamion = document.getElementById("camion");
 const inUbicacion = document.getElementById("ubicacion");
 const btnBuscar = document.getElementById("buscar");
+const inPrioridad = document.getElementById("prioridad");
 const inMinutos = document.getElementById("minutos");
 const bloqueManual = document.getElementById("bloque-manual");
 const btn = document.getElementById("enviar");
@@ -246,10 +247,11 @@ form.addEventListener("submit", async (e) => {
     }
     const origen = punto?.etiqueta ?? texto;
     const eta = Date.now() + minutos * 60_000;
-    await agregarLlegada({ tipo: "recarga", camion, origen, eta, minutos, km: km ?? null });
+    const prioridad = inPrioridad.checked;
+    await agregarLlegada({ tipo: "recarga", camion, origen, eta, minutos, km: km ?? null, prioridad });
     mensaje(
       msg,
-      `Camión ${camion} enviado: llega aprox. a las ${hora(eta)} (${minutos} min${km ? `, ${km.toFixed(1)} km` : ""}).`
+      `Camión ${camion}${prioridad ? " (★ prioridad)" : ""} enviado: llega aprox. a las ${hora(eta)} (${minutos} min${km ? `, ${km.toFixed(1)} km` : ""}).`
     );
     form.reset();
     limpiarPunto();
@@ -281,12 +283,19 @@ function editorRecarga(l, cerrar) {
   const lMin = el("label", null, "Minutos que faltan");
   lCam.append(caja);
   lMin.append(min);
+  const lPri = el("label", "check-prioridad");
+  const pri = el("input");
+  pri.type = "checkbox";
+  pri.checked = Boolean(l.prioridad);
+  const txtPri = el("span");
+  txtPri.append(el("strong", null, "★ Prioridad"));
+  lPri.append(pri, txtPri);
   const bGuardar = boton("Guardar", "boton-chico primario", "submit");
   const bCancelar = boton("Cancelar");
   bCancelar.addEventListener("click", cerrar);
   const acciones = el("div", "acciones");
   acciones.append(bGuardar, bCancelar);
-  f.append(lCam, lMin, acciones);
+  f.append(lCam, lMin, lPri, acciones);
   f.addEventListener("submit", async (e) => {
     e.preventDefault();
     const camion = normalizarCamion(input.value);
@@ -294,7 +303,9 @@ function editorRecarga(l, cerrar) {
     if (!camion || !(minutos > 0)) return;
     bGuardar.disabled = true;
     try {
-      await actualizarLlegada(l.id, { camion, minutos, eta: Date.now() + minutos * 60_000 });
+      await actualizarLlegada(l.id, {
+        camion, minutos, prioridad: pri.checked, eta: Date.now() + minutos * 60_000,
+      });
       mensaje(msg, `Aviso de ${camion} modificado.`);
       cerrar();
     } catch (err) {
@@ -309,7 +320,7 @@ function editorRecarga(l, cerrar) {
 
 const avisos = listaAvisos(lista, {
   vacio: "Ningún camión informado todavía.",
-  titulo: (l) => l.camion,
+  titulo: (l) => (l.prioridad ? `★ ${l.camion} · Prioridad` : l.camion),
   detalle: (l) => `${l.origen} · llega ${hora(l.eta)} (${faltan(l.eta)})`,
   editor: editorRecarga,
   onEliminar: async (l) => {
