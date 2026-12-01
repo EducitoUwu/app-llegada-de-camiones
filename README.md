@@ -72,3 +72,10 @@ Alternativas igual de gratuitas: Netlify o Cloudflare Pages (arrastrar la carpet
 - Cualquiera con el link puede ingresar datos. Para el piloto está bien; si se formaliza, agregar inicio de sesión (Firebase Auth) y coordinar con TI de CCU.
 - No ingresar datos personales (nombres de choferes, RUT, clientes).
 - El tiempo calculado se ajusta con `factorCamion` (Google +15% porque calcula para auto; OpenRouteService +10% porque no considera tráfico).
+
+## Safe Card (barreras del CD) y Flota
+
+- La pantalla del CD muestra **"En el recinto"**: los camiones que entraron por la barrera del CD según Safe Card (porteo, centro `COQUIMBO`), con el tiempo que llevan adentro. Cuando entra un camión avisado por Distribución, sale de "Recarga" y aparece ahí indicando si llegó antes o después de lo estimado.
+- La consulta a Safe Card la hace la función de Netlify `netlify/functions/recinto.mjs` (`/api/recinto`). **La clave no va en el código**: se configura en Netlify → *Site configuration → Environment variables* → `SAFECARD_API_KEY`. La función devuelve solo patente, tipo (entrada/salida) y hora; nada de RUT ni nombres.
+- **Flota** (`flota.html`): tabla N° de camión ↔ patente, para que el CD reconozca cada camión. Distribución la usa como desplegable con buscador.
+- Reglas: "Demorado" solo para recargues avisados que llevan más de `minutosDemora`; lo que lleva más de 3 h o entró desde `horaInicioNocturno` se muestra como recargue nocturno; un camión "adentro" más de `horasMaxRecinto` se descarta (faltó registrar la salida).

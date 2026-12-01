@@ -46,4 +46,17 @@ export const CONFIG = {
 
   // Botones rápidos de pallets en la pantalla del CL.
   palletsOpciones: [10, 28],
+
+  // ---------- Safe Card (barreras del CD) ----------
+  // Dirección de la función de Netlify que consulta Safe Card (la clave va en Netlify, no aquí).
+  // null = no mostrar "En el recinto".
+  recintoUrl: "/api/recinto",
+  // Cada cuántos segundos la pantalla del CD consulta las barreras.
+  segundosRecinto: 60,
+  // Un camión "adentro" por más horas que esto se descarta (faltó registrar la salida).
+  horasMaxRecinto: 16,
+  // Desde esta hora, lo que entra se considera recargue nocturno (sale en la mañana).
+  horaInicioNocturno: 19,
+  // Minutos de un recargue de día a partir de los cuales la tarjeta se marca como demorada.
+  minutosDemora: 45,
 };

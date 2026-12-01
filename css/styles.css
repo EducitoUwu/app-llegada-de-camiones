@@ -173,6 +173,29 @@ button:disabled { opacity: .5; cursor: progress; }
 .check-prioridad:has(input:checked) { background: #fff6d6; border-color: #d4a017; }
 .editor .check-prioridad { padding: 8px 10px; }
 
+/* En el recinto (Safe Card) */
+.cabecera-der { display: flex; align-items: center; gap: 20px; }
+.estado-safecard { font-size: 16px; font-weight: 600; background: rgba(255, 255, 255, .18); padding: 4px 12px; border-radius: 999px; }
+.estado-safecard:empty { display: none; }
+.recinto { grid-column: 1 / -1; }
+.grilla-recinto { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 12px; }
+.tarjeta.adentro { border-left-color: var(--verde); }
+.tarjeta.adentro .titulo, .tarjeta.adentro .faltan { font-size: 26px; }
+.tarjeta.demorado { border-left-color: var(--error); background: #fdf0ef; }
+.tarjeta.demorado .faltan { color: var(--error); }
+.tarjeta.nocturno { border-left-color: #6b7c93; background: #f2f4f7; box-shadow: none; }
+.tarjeta.nocturno .titulo, .tarjeta.nocturno .faltan { color: #4a5668; font-size: 22px; }
+
+/* Flota */
+.mayus { text-transform: uppercase; }
+.filtro { margin-bottom: 12px; }
+.contador-chico { font-size: 14px; background: var(--verde-claro); color: var(--verde-oscuro); padding: 2px 10px; border-radius: 999px; vertical-align: middle; }
+.contador-chico:empty { display: none; }
+.masivo { margin-top: 16px; }
+.masivo summary { cursor: pointer; font-weight: 600; color: var(--verde-oscuro); }
+.masivo code { background: var(--verde-claro); padding: 1px 6px; border-radius: 4px; }
+textarea { font: inherit; font-size: 16px; padding: 10px; border: 1px solid var(--borde); border-radius: 8px; width: 100%; resize: vertical; }
+
 @media (max-width: 800px) {
   .columnas { grid-template-columns: 1fr; padding: 16px; }
   .cabecera { padding: 14px 16px; }

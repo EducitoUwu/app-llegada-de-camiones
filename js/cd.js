@@ -1,21 +1,36 @@
-import { suscribirLlegadas, vigentes } from "./store.js";
+import { CONFIG } from "./config.js";
+import { suscribirFlota, suscribirLlegadas, vigentes } from "./store.js";
+import { calcularRecinto, esNocturno, leerEventos } from "./recinto.js";
 import { avisoDemo, el, faltan, hora } from "./comun.js";
 
 avisoDemo();
 
 const colRecarga = document.getElementById("recarga");
 const colRecepcion = document.getElementById("recepcion");
+const colRecinto = document.getElementById("recinto");
+const seccionRecinto = document.getElementById("seccion-recinto");
 const cntRecarga = document.getElementById("cnt-recarga");
 const cntRecepcion = document.getElementById("cnt-recepcion");
+const cntRecinto = document.getElementById("cnt-recinto");
+const estadoSafecard = document.getElementById("estado-safecard");
 const reloj = document.getElementById("reloj");
 
 let datos = [];
+let flota = [];
+let eventos = null; // null = Safe Card aún no responde
+let errorSafecard = null;
 
 function estado(eta, ahora) {
   const min = (eta - ahora) / 60_000;
   if (min <= 0) return "llegando";
   if (min <= 10) return "pronto";
   return "lejos";
+}
+
+/** "23 min" o "1 h 05 min". */
+function duracion(ms) {
+  const min = Math.max(0, Math.floor(ms / 60_000));
+  return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")} min`;
 }
 
 function tarjeta(l, ahora) {
@@ -34,12 +49,71 @@ function tarjeta(l, ahora) {
   return t;
 }
 
+/** Tarjeta de un camión que está dentro del CD según Safe Card. */
+function tarjetaRecinto(c, ahora) {
+  const nocturno = esNocturno(c.entrada, ahora);
+  const min = (ahora - c.entrada) / 60_000;
+  // Solo un recargue avisado por Distribución (de día) puede estar "demorado".
+  const demorado = Boolean(c.aviso) && !nocturno && min >= CONFIG.minutosDemora;
+  const clases = ["tarjeta", "adentro"];
+  if (nocturno) clases.push("nocturno");
+  if (demorado) clases.push("demorado");
+  if (c.aviso?.prioridad) clases.push("prioridad");
+  const t = el("article", clases.join(" "));
+
+  const izq = el("div");
+  const titulo = el("div", "titulo", c.numero ?? c.placa);
+  if (c.aviso?.prioridad) titulo.append(el("span", "sello-prioridad", "★ PRIORIDAD"));
+  izq.append(titulo);
+  let detalle = `${c.numero ? c.placa : "Sin N° en la flota"} · entró ${hora(c.entrada)}`;
+  if (c.aviso) {
+    const dif = Math.round((c.entrada - c.aviso.eta) / 60_000);
+    detalle += ` · avisado, ${dif === 0 ? "a la hora estimada" : dif > 0 ? `${dif} min tarde` : `${-dif} min antes`}`;
+  }
+  izq.append(el("div", "detalle", detalle));
+
+  const der = el("div", "tiempo");
+  const estadoTxt = nocturno ? "Recargue nocturno" : demorado ? "Demorado" : c.aviso ? "En recarga" : "En el CD";
+  der.append(el("div", "faltan", duracion(ahora - c.entrada)), el("div", "detalle", estadoTxt));
+  t.append(izq, der);
+  return t;
+}
+
 function render() {
   const ahora = Date.now();
   reloj.textContent = new Date(ahora).toLocaleTimeString("es-CL");
   const v = vigentes(datos, ahora);
-  const rec = v.filter((l) => l.tipo === "recarga");
+  let rec = v.filter((l) => l.tipo === "recarga");
   const rcp = v.filter((l) => l.tipo === "recepcion");
+
+  // ---- Safe Card: quién está adentro, y qué avisos ya llegaron.
+  if (CONFIG.recintoUrl) {
+    seccionRecinto.hidden = false;
+    const porPatente = new Map(flota.map((c) => [c.patente, c.numero]));
+    const porNumero = new Map(flota.map((c) => [c.numero, c.patente]));
+    const adentro = eventos ? calcularRecinto(eventos, ahora).adentro : [];
+    const enRecinto = adentro.map((a) => ({ ...a, numero: porPatente.get(a.placa) ?? null }));
+
+    // Un aviso de recarga "llegó" si su camión entró después de que se envió el aviso (5 min de margen).
+    rec = rec.filter((l) => {
+      const placa = porNumero.get(l.camion);
+      const enviado = l.eta - (l.minutos ?? 0) * 60_000;
+      const c = placa && enRecinto.find((x) => x.placa === placa && x.entrada >= enviado - 5 * 60_000);
+      if (c) c.aviso = l;
+      return !c;
+    });
+
+    // Primero los avisados (recargue de día), después el resto, al final los nocturnos.
+    const orden = (c) => (esNocturno(c.entrada, ahora) ? 2 : c.aviso ? 0 : 1);
+    enRecinto.sort((a, b) => orden(a) - orden(b) || a.entrada - b.entrada);
+    colRecinto.replaceChildren(
+      ...(enRecinto.length
+        ? enRecinto.map((c) => tarjetaRecinto(c, ahora))
+        : [el("p", "vacio", eventos ? "No hay camiones adentro" : "Consultando Safe Card…")])
+    );
+    cntRecinto.textContent = enRecinto.length;
+    estadoSafecard.textContent = errorSafecard ? "⚠ Safe Card sin conexión" : "";
+  }
 
   colRecarga.replaceChildren(...(rec.length ? rec.map((l) => tarjeta(l, ahora)) : [el("p", "vacio", "Sin camiones en camino")]));
   colRecepcion.replaceChildren(...(rcp.length ? rcp.map((l) => tarjeta(l, ahora)) : [el("p", "vacio", "Sin camiones en camino")]));
@@ -49,8 +123,27 @@ function render() {
   cntRecepcion.textContent = rcp.length ? `${rcp.length} · ${pallets} pallets` : "0";
 }
 
+async function actualizarRecinto() {
+  try {
+    eventos = await leerEventos();
+    errorSafecard = null;
+  } catch (err) {
+    console.warn("Safe Card:", err);
+    errorSafecard = err;
+  }
+  render();
+}
+
 suscribirLlegadas((d) => {
   datos = d;
   render();
 });
+suscribirFlota((f) => {
+  flota = f;
+  render();
+});
+if (CONFIG.recintoUrl) {
+  actualizarRecinto();
+  setInterval(actualizarRecinto, CONFIG.segundosRecinto * 1000);
+}
 setInterval(render, 1000);

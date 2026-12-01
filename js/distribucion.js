@@ -1,6 +1,8 @@
 import { CONFIG } from "./config.js";
 import { extraerCoords, geocodificar } from "./geocodificar.js";
-import { actualizarLlegada, agregarLlegada, eliminarLlegada, suscribirLlegadas, vigentes } from "./store.js";
+import {
+  actualizarLlegada, agregarLlegada, eliminarLlegada, suscribirFlota, suscribirLlegadas, vigentes,
+} from "./store.js";
 import {
   avisoDemo, boton, campoCamion, el, faltan, hora, listaAvisos, mensaje, normalizarCamion, numeroCamion,
 } from "./comun.js";
@@ -26,6 +28,35 @@ if (!hayApi) {
   document.getElementById("nota-manual").textContent =
     "Sin API de rutas configurada: ingresa los minutos estimados a mano.";
 }
+
+// ============================================================ Flota (desplegable con buscador)
+const datalist = document.getElementById("lista-flota");
+const infoCamion = document.getElementById("info-camion");
+let flota = [];
+
+function mostrarInfoCamion() {
+  const numero = normalizarCamion(inCamion.value);
+  if (!numero) return (infoCamion.textContent = "");
+  const c = flota.find((x) => x.numero === numero);
+  infoCamion.textContent = c
+    ? `Patente ${c.patente}`
+    : flota.length
+      ? "Este número no está en la flota: el CD no podrá detectar cuándo entra (agrégalo en «Flota»)."
+      : "";
+}
+inCamion.addEventListener("input", mostrarInfoCamion);
+
+suscribirFlota((f) => {
+  flota = f;
+  datalist.replaceChildren(
+    ...f.map((c) => {
+      const o = el("option", null, `${c.numero} · ${c.patente}`);
+      o.value = numeroCamion(c.numero);
+      return o;
+    })
+  );
+  mostrarInfoCamion();
+});
 
 // ============================================================ Mapa (Leaflet + OpenStreetMap)
 // Punto de origen elegido: { lat, lng, etiqueta } o null.
@@ -227,6 +258,7 @@ form.addEventListener("submit", async (e) => {
       `Camión ${camion}${prioridad ? " (★ prioridad)" : ""} enviado: llega aprox. a las ${hora(eta)} (${minutos} min${km ? `, ${km.toFixed(1)} km` : ""}).`
     );
     form.reset();
+    infoCamion.textContent = "";
     limpiarPunto();
     if (hayApi) {
       bloqueManual.hidden = true;
@@ -246,6 +278,7 @@ form.addEventListener("submit", async (e) => {
 function editorRecarga(l, cerrar) {
   const f = el("form", "editor");
   const { caja, input } = campoCamion(numeroCamion(l.camion));
+  input.setAttribute("list", "lista-flota");
   const min = el("input");
   min.type = "number";
   min.min = "1";

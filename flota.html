@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Flota — Llegada de camiones</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body class="pagina-form">
+  <header class="barra"><a href="index.html">← Inicio</a></header>
+  <main class="contenedor">
+    <h1>Flota</h1>
+    <p class="sub">N° de cada camión y su patente. Con esto el CD reconoce los camiones que pasan por la barrera de Safe Card.</p>
+
+    <form id="form" class="tarjeta-form" autocomplete="off">
+      <div class="campo">
+        <label for="numero">N° de camión</label>
+        <div class="con-prefijo">
+          <span class="prefijo">E-</span>
+          <input id="numero" required maxlength="10" placeholder="84" />
+        </div>
+      </div>
+      <label>Patente
+        <input id="patente" required maxlength="10" placeholder="JLJH60" class="mayus" />
+      </label>
+      <button class="boton-principal" type="submit">Agregar camión</button>
+      <p id="mensaje" class="mensaje" role="status"></p>
+    </form>
+
+    <details class="tarjeta-form masivo">
+      <summary>Pegar varios camiones a la vez</summary>
+      <p class="nota">Un camión por línea: número y patente (se puede copiar desde Excel). Ej:<br><code>E-84 JLJH60</code><br><code>46	KGBR55</code></p>
+      <textarea id="masivo" rows="8" placeholder="E-84 JLJH60"></textarea>
+      <button id="cargar" type="button" class="boton-secundario">Cargar lista</button>
+    </details>
+
+    <h2>Camiones <span id="cantidad" class="contador-chico"></span></h2>
+    <input id="filtro" type="search" placeholder="Buscar por número o patente…" class="filtro" />
+    <ul id="lista" class="lista"></ul>
+  </main>
+  <script type="module" src="js/flota.js"></script>
+</body>
+</html>

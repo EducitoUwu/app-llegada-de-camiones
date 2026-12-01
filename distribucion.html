@@ -21,8 +21,10 @@
         <label for="camion">N° de camión</label>
         <div class="con-prefijo">
           <span class="prefijo">E-</span>
-          <input id="camion" required maxlength="15" placeholder="46" inputmode="numeric" />
+          <input id="camion" required maxlength="15" placeholder="Escribe o elige de la lista" list="lista-flota" />
         </div>
+        <datalist id="lista-flota"></datalist>
+        <p id="info-camion" class="nota"></p>
       </div>
       <div class="campo">
         <label for="ubicacion">Ubicación actual</label>

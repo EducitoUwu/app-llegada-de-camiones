@@ -51,10 +51,18 @@ export function vigentes(lista, ahora = Date.now()) {
 }
 
 // ---------------------------------------------------------------- Firebase
+let firestorePromise;
+function firestore() {
+  firestorePromise ??= (async () => {
+    const { initializeApp } = await import(`${FB}/firebase-app.js`);
+    const fs = await import(`${FB}/firebase-firestore.js`);
+    return { fs, db: fs.getFirestore(initializeApp(CONFIG.firebase)) };
+  })();
+  return firestorePromise;
+}
+
 async function firebaseBackend() {
-  const { initializeApp } = await import(`${FB}/firebase-app.js`);
-  const fs = await import(`${FB}/firebase-firestore.js`);
-  const db = fs.getFirestore(initializeApp(CONFIG.firebase));
+  const { fs, db } = await firestore();
   const col = fs.collection(db, "llegadas");
 
   return {
@@ -130,4 +138,71 @@ function demoBackend() {
       return () => oyentes.delete(cb);
     },
   };
+}
+
+// ================================================================ Flota (N° de camión ↔ patente)
+// Cada camión: { numero: "E-84", patente: "JLJH60" }. En Firestore el id del documento es el número.
+const KEY_FLOTA = "ccu-flota-demo";
+const oyentesFlota = new Set();
+const leerFlotaDemo = () => {
+  try {
+    return JSON.parse(localStorage.getItem(KEY_FLOTA)) ?? [];
+  } catch {
+    return [];
+  }
+};
+const guardarFlotaDemo = (lista) => {
+  localStorage.setItem(KEY_FLOTA, JSON.stringify(lista));
+  oyentesFlota.forEach((cb) => cb(ordenarFlota(lista)));
+};
+const ordenarFlota = (l) =>
+  [...l].sort((a, b) => a.numero.localeCompare(b.numero, "es", { numeric: true }));
+
+/** Llama a `cb(lista)` con la flota ordenada por número cada vez que cambia. */
+export function suscribirFlota(cb) {
+  if (modoDemo) {
+    const f = (e) => e.key === KEY_FLOTA && cb(ordenarFlota(leerFlotaDemo()));
+    window.addEventListener("storage", f);
+    oyentesFlota.add(cb);
+    cb(ordenarFlota(leerFlotaDemo()));
+    return () => {
+      window.removeEventListener("storage", f);
+      oyentesFlota.delete(cb);
+    };
+  }
+  let cancelar = () => {};
+  let cancelado = false;
+  firestore().then(({ fs, db }) => {
+    if (cancelado) return;
+    cancelar = fs.onSnapshot(
+      fs.collection(db, "flota"),
+      (snap) => cb(ordenarFlota(snap.docs.map((d) => ({ ...d.data(), id: d.id })))),
+      (err) => console.error("Error leyendo la flota:", err)
+    );
+  });
+  return () => {
+    cancelado = true;
+    cancelar();
+  };
+}
+
+/** Crea o modifica un camión. Si cambió el número, `numeroAnterior` se borra. */
+export async function guardarCamion({ numero, patente }, numeroAnterior = null) {
+  if (modoDemo) {
+    const otros = leerFlotaDemo().filter((c) => c.numero !== numero && c.numero !== numeroAnterior);
+    guardarFlotaDemo([...otros, { id: numero, numero, patente }]);
+    return;
+  }
+  const { fs, db } = await firestore();
+  await fs.setDoc(fs.doc(db, "flota", numero), { numero, patente });
+  if (numeroAnterior && numeroAnterior !== numero) await fs.deleteDoc(fs.doc(db, "flota", numeroAnterior));
+}
+
+export async function eliminarCamion(numero) {
+  if (modoDemo) {
+    guardarFlotaDemo(leerFlotaDemo().filter((c) => c.numero !== numero));
+    return;
+  }
+  const { fs, db } = await firestore();
+  await fs.deleteDoc(fs.doc(db, "flota", numero));
 }

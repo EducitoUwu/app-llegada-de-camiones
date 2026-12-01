@@ -9,7 +9,10 @@
 <body class="pantalla">
   <header class="cabecera">
     <h1>Próximas llegadas</h1>
-    <div id="reloj" class="reloj"></div>
+    <div class="cabecera-der">
+      <span id="estado-safecard" class="estado-safecard"></span>
+      <div id="reloj" class="reloj"></div>
+    </div>
   </header>
   <main class="columnas">
     <section>
@@ -19,6 +22,10 @@
     <section>
       <h2>Recepción <span id="cnt-recepcion" class="contador">0</span></h2>
       <div id="recepcion" class="col"></div>
+    </section>
+    <section id="seccion-recinto" class="recinto" hidden>
+      <h2>En el recinto <span id="cnt-recinto" class="contador">0</span></h2>
+      <div id="recinto" class="grilla-recinto"></div>
     </section>
   </main>
   <script type="module" src="js/cd.js"></script>

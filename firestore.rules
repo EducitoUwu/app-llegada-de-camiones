@@ -24,5 +24,16 @@ service cloud.firestore {
       // Distribución y CL pueden eliminar avisos. Los vencidos los borra la política TTL ("expiraEn").
       allow delete: if true;
     }
+
+    // Flota: N° de camión (id del documento, ej. "E-84") ↔ patente.
+    match /flota/{numero} {
+      allow read: if true;
+      allow create, update: if numero.matches('E-[0-9A-Z]{1,10}')
+        && request.resource.data.keys().hasOnly(['numero', 'patente'])
+        && request.resource.data.numero == numero
+        && request.resource.data.patente is string
+        && request.resource.data.patente.matches('[A-Z0-9]{4,8}');
+      allow delete: if true;
+    }
   }
 }
