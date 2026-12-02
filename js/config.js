@@ -53,10 +53,12 @@ export const CONFIG = {
   recintoUrl: "/api/recinto",
   // Cada cuántos segundos la pantalla del CD consulta las barreras.
   segundosRecinto: 60,
-  // Un camión "adentro" por más horas que esto se descarta (faltó registrar la salida).
-  horasMaxRecinto: 16,
-  // Desde esta hora, lo que entra se considera recargue nocturno (sale en la mañana).
-  horaInicioNocturno: 19,
-  // Minutos de un recargue de día a partir de los cuales la tarjeta se marca como demorada.
+  // Un camión "adentro" por más horas que esto se descarta (seguramente faltó registrar la salida).
+  // Si el guardia no registró una salida, se corrige solo cuando el camión vuelve a entrar.
+  horasMaxRecinto: 72,
+  // Minutos de un recargue avisado a partir de los cuales la tarjeta se marca como demorada.
   minutosDemora: 45,
+  // Con más minutos que esto adentro, el camión pasa de "En el CD" a "Estacionados"
+  // (quedó a pernoctar, en mantención, fuera de servicio, etc.).
+  minutosEstacionado: 90,
 };

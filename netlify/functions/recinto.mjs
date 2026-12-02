@@ -7,7 +7,7 @@
 
 const API = "https://www.cccsafe.cl/api/v1/viajes/porteo";
 const CENTRO = "COQUIMBO";
-const HORAS_ATRAS = 20; // cubre los camiones que entran en la tarde y salen en la mañana
+const HORAS_ATRAS = 72; // cubre camiones estacionados o fuera de servicio por varios días
 
 export default async () => {
   const key = globalThis.Netlify?.env?.get("SAFECARD_API_KEY") ?? process.env.SAFECARD_API_KEY;

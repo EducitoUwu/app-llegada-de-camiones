@@ -75,7 +75,7 @@ Alternativas igual de gratuitas: Netlify o Cloudflare Pages (arrastrar la carpet
 
 ## Safe Card (barreras del CD) y Flota
 
-- La pantalla del CD muestra **"En el recinto"**: los camiones que entraron por la barrera del CD según Safe Card (porteo, centro `COQUIMBO`), con el tiempo que llevan adentro. Cuando entra un camión avisado por Distribución, sale de "Recarga" y aparece ahí indicando si llegó antes o después de lo estimado.
+- La pantalla del CD muestra **"En el CD"** y **"Estacionados"**: los camiones que entraron por la barrera del CD según Safe Card (porteo, centro `COQUIMBO`), con el tiempo que llevan adentro. Cuando entra un camión avisado por Distribución, sale de "Recarga" y aparece ahí indicando si llegó antes o después de lo estimado.
 - La consulta a Safe Card la hace la función de Netlify `netlify/functions/recinto.mjs` (`/api/recinto`). **La clave no va en el código**: se configura en Netlify → *Site configuration → Environment variables* → `SAFECARD_API_KEY`. La función devuelve solo patente, tipo (entrada/salida) y hora; nada de RUT ni nombres.
 - **Flota** (`flota.html`): tabla N° de camión ↔ patente, para que el CD reconozca cada camión. Distribución la usa como desplegable con buscador.
-- Reglas: "Demorado" solo para recargues avisados que llevan más de `minutosDemora`; lo que lleva más de 3 h o entró desde `horaInicioNocturno` se muestra como recargue nocturno; un camión "adentro" más de `horasMaxRecinto` se descarta (faltó registrar la salida).
+- Reglas: **En el CD** = camiones adentro hace menos de `minutosEstacionado` (90 min), o sea recargando; con más tiempo pasan a **Estacionados** (pernoctan, mantención, fuera de servicio). "Demorado" solo para recargues avisados que llevan más de `minutosDemora` (45 min). Un camión "adentro" más de `horasMaxRecinto` se descarta (faltó registrar la salida).

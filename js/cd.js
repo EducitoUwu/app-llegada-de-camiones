@@ -1,6 +1,6 @@
 import { CONFIG } from "./config.js";
 import { suscribirFlota, suscribirLlegadas, vigentes } from "./store.js";
-import { calcularRecinto, esNocturno, leerEventos } from "./recinto.js";
+import { calcularRecinto, esEstacionado, leerEventos } from "./recinto.js";
 import { avisoDemo, el, faltan, hora } from "./comun.js";
 
 avisoDemo();
@@ -8,7 +8,10 @@ avisoDemo();
 const colRecarga = document.getElementById("recarga");
 const colRecepcion = document.getElementById("recepcion");
 const colRecinto = document.getElementById("recinto");
+const colEstacionados = document.getElementById("estacionados");
 const seccionRecinto = document.getElementById("seccion-recinto");
+const seccionEstacionados = document.getElementById("seccion-estacionados");
+const cntEstacionados = document.getElementById("cnt-estacionados");
 const cntRecarga = document.getElementById("cnt-recarga");
 const cntRecepcion = document.getElementById("cnt-recepcion");
 const cntRecinto = document.getElementById("cnt-recinto");
@@ -51,29 +54,29 @@ function tarjeta(l, ahora) {
 
 /** Tarjeta de un camión que está dentro del CD según Safe Card. */
 function tarjetaRecinto(c, ahora) {
-  const nocturno = esNocturno(c.entrada, ahora);
+  const estacionado = esEstacionado(c.entrada, ahora);
   const min = (ahora - c.entrada) / 60_000;
-  // Solo un recargue avisado por Distribución (de día) puede estar "demorado".
-  const demorado = Boolean(c.aviso) && !nocturno && min >= CONFIG.minutosDemora;
+  // Solo un recargue avisado por Distribución puede estar "demorado".
+  const demorado = Boolean(c.aviso) && !estacionado && min >= CONFIG.minutosDemora;
   const clases = ["tarjeta", "adentro"];
-  if (nocturno) clases.push("nocturno");
+  if (estacionado) clases.push("estacionado");
   if (demorado) clases.push("demorado");
-  if (c.aviso?.prioridad) clases.push("prioridad");
+  if (c.aviso?.prioridad && !estacionado) clases.push("prioridad");
   const t = el("article", clases.join(" "));
 
   const izq = el("div");
   const titulo = el("div", "titulo", c.numero ?? c.placa);
-  if (c.aviso?.prioridad) titulo.append(el("span", "sello-prioridad", "★ PRIORIDAD"));
+  if (c.aviso?.prioridad && !estacionado) titulo.append(el("span", "sello-prioridad", "★ PRIORIDAD"));
   izq.append(titulo);
   let detalle = `${c.numero ? c.placa : "Sin N° en la flota"} · entró ${hora(c.entrada)}`;
-  if (c.aviso) {
+  if (c.aviso && !estacionado) {
     const dif = Math.round((c.entrada - c.aviso.eta) / 60_000);
     detalle += ` · avisado, ${dif === 0 ? "a la hora estimada" : dif > 0 ? `${dif} min tarde` : `${-dif} min antes`}`;
   }
   izq.append(el("div", "detalle", detalle));
 
   const der = el("div", "tiempo");
-  const estadoTxt = nocturno ? "Recargue nocturno" : demorado ? "Demorado" : c.aviso ? "En recarga" : "En el CD";
+  const estadoTxt = estacionado ? "Estacionado" : demorado ? "Demorado" : "En recarga";
   der.append(el("div", "faltan", duracion(ahora - c.entrada)), el("div", "detalle", estadoTxt));
   t.append(izq, der);
   return t;
@@ -103,15 +106,22 @@ function render() {
       return !c;
     });
 
-    // Primero los avisados (recargue de día), después el resto, al final los nocturnos.
-    const orden = (c) => (esNocturno(c.entrada, ahora) ? 2 : c.aviso ? 0 : 1);
-    enRecinto.sort((a, b) => orden(a) - orden(b) || a.entrada - b.entrada);
+    // En el CD (operativos): avisados primero, luego por hora de entrada. Estacionados: los más recientes arriba.
+    const operativos = enRecinto
+      .filter((c) => !esEstacionado(c.entrada, ahora))
+      .sort((a, b) => Boolean(b.aviso) - Boolean(a.aviso) || a.entrada - b.entrada);
+    const estacionados = enRecinto.filter((c) => esEstacionado(c.entrada, ahora)).sort((a, b) => b.entrada - a.entrada);
+
+    const vacio = (t) => [el("p", "vacio", eventos ? t : "Consultando Safe Card…")];
     colRecinto.replaceChildren(
-      ...(enRecinto.length
-        ? enRecinto.map((c) => tarjetaRecinto(c, ahora))
-        : [el("p", "vacio", eventos ? "No hay camiones adentro" : "Consultando Safe Card…")])
+      ...(operativos.length ? operativos.map((c) => tarjetaRecinto(c, ahora)) : vacio("No hay camiones recargando"))
     );
-    cntRecinto.textContent = enRecinto.length;
+    colEstacionados.replaceChildren(
+      ...(estacionados.length ? estacionados.map((c) => tarjetaRecinto(c, ahora)) : vacio("No hay camiones estacionados"))
+    );
+    seccionEstacionados.hidden = false;
+    cntRecinto.textContent = operativos.length;
+    cntEstacionados.textContent = estacionados.length;
     estadoSafecard.textContent = errorSafecard ? "⚠ Safe Card sin conexión" : "";
   }
 

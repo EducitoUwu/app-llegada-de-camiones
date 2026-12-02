@@ -36,8 +36,6 @@ export function calcularRecinto(eventos, ahora = Date.now()) {
   return { adentro, estadias };
 }
 
-/** Recargue nocturno: entró en la tarde/noche, o lleva más de 3 h (se queda hasta la mañana). */
-export function esNocturno(entrada, ahora = Date.now()) {
-  const h = new Date(entrada).getHours();
-  return h >= CONFIG.horaInicioNocturno || h < 5 || ahora - entrada > 3 * 3_600_000;
-}
+/** Estacionado: lleva más de `CONFIG.minutosEstacionado` adentro (ya no es un recargue en curso). */
+export const esEstacionado = (entrada, ahora = Date.now()) =>
+  ahora - entrada >= CONFIG.minutosEstacionado * 60_000;

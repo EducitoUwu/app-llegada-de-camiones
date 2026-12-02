@@ -183,8 +183,13 @@ button:disabled { opacity: .5; cursor: progress; }
 .tarjeta.adentro .titulo, .tarjeta.adentro .faltan { font-size: 26px; }
 .tarjeta.demorado { border-left-color: var(--error); background: #fdf0ef; }
 .tarjeta.demorado .faltan { color: var(--error); }
-.tarjeta.nocturno { border-left-color: #6b7c93; background: #f2f4f7; box-shadow: none; }
-.tarjeta.nocturno .titulo, .tarjeta.nocturno .faltan { color: #4a5668; font-size: 22px; }
+.columnas h2 .subtitulo { font-size: 16px; font-weight: 500; color: var(--suave); }
+.contador.gris { background: #6b7c93; }
+.estacionados h2 { color: #4a5668; }
+.estacionados .grilla-recinto { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+.tarjeta.estacionado { border-left-color: #6b7c93; background: #f2f4f7; box-shadow: none; padding: 10px 16px; }
+.tarjeta.estacionado .titulo, .tarjeta.estacionado .faltan { color: #4a5668; font-size: 20px; }
+.tarjeta.estacionado .detalle { font-size: 14px; }
 
 /* Flota */
 .mayus { text-transform: uppercase; }
