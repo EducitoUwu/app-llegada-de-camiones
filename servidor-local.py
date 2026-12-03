@@ -133,8 +133,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         return self.responder(200, cache["body"])
 
     def log_message(self, fmt, *a):
-        if "/api/recinto" in (a[0] if a else "") or (a and str(a[1]).startswith(("4", "5"))):
-            super().log_message(fmt, *a)
+        # Mostrar solo las consultas a las barreras y los errores (salvo el favicon, que no existe).
+        msg = fmt % a
+        if "favicon.ico" in self.path:
+            return
+        if "/api/recinto" in msg or fmt.startswith("code"):
+            super().log_message("%s", msg)
 
 
 def main():
