@@ -3,3 +3,7 @@
 *.xlsx
 *.xls
 *.csv
+
+# Clave local de Safe Card para servidor-local.py
+.env.local
+__pycache__/

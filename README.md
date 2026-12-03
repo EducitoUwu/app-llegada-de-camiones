@@ -79,3 +79,15 @@ Alternativas igual de gratuitas: Netlify o Cloudflare Pages (arrastrar la carpet
 - La consulta a Safe Card la hace la función de Netlify `netlify/functions/recinto.mjs` (`/api/recinto`). **La clave no va en el código**: se configura en Netlify → *Site configuration → Environment variables* → `SAFECARD_API_KEY`. La función devuelve solo patente, tipo (entrada/salida) y hora; nada de RUT ni nombres.
 - **Flota** (`flota.html`): tabla N° de camión ↔ patente, para que el CD reconozca cada camión. Distribución la usa como desplegable con buscador.
 - Reglas: **En el CD** = camiones adentro hace menos de `minutosEstacionado` (90 min), o sea recargando; con más tiempo pasan a **Estacionados** (pernoctan, mantención, fuera de servicio). "Demorado" solo para recargues avisados que llevan más de `minutosDemora` (45 min). Un camión "adentro" más de `horasMaxRecinto` se descarta (faltó registrar la salida).
+
+## Probar en el computador (sin gastar créditos de Netlify)
+
+```bash
+./probar-local.sh             # abre http://localhost:8888 con Firebase real
+./probar-local.sh --demo      # Firebase en modo demo: no toca los datos reales
+./probar-local.sh --simulado  # barreras simuladas
+```
+
+En Windows: doble clic en `probar-local.bat`. Necesita Python 3.
+Para ver las barreras reales, crea `.env.local` (no se sube a GitHub) con `SAFECARD_API_KEY=sk_ext_...`;
+sin ese archivo las barreras se simulan. Al editar un archivo basta con recargar la página.
