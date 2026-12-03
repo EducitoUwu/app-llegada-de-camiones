@@ -1,0 +1,5 @@
+
+# Planillas con datos personales (nombres, RUT): no subir
+*.xlsx
+*.xls
+*.csv
