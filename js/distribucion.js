@@ -6,6 +6,7 @@ import {
 import {
   avisoDemo, boton, campoCamion, el, faltan, hora, listaAvisos, mensaje, normalizarCamion, numeroCamion,
 } from "./comun.js";
+import { normalizarPatente } from "./recinto.js";
 
 avisoDemo();
 
@@ -34,8 +35,21 @@ const datalist = document.getElementById("lista-flota");
 const infoCamion = document.getElementById("info-camion");
 let flota = [];
 
+/** Acepta el N° (84, E-84) o la patente (JLJH60) y devuelve el N° del camión. */
+function resolverCamion(valor) {
+  const patente = normalizarPatente(valor);
+  const porPatente = patente.length >= 4 && flota.find((c) => c.patente === patente);
+  return porPatente ? porPatente.numero : normalizarCamion(valor);
+}
+
+/** Si se escribió una patente, la cambia por el N° del camión en el campo. */
+function patenteANumero(input) {
+  const numero = resolverCamion(input.value);
+  if (numero && numero !== normalizarCamion(input.value)) input.value = numeroCamion(numero);
+}
+
 function mostrarInfoCamion() {
-  const numero = normalizarCamion(inCamion.value);
+  const numero = resolverCamion(inCamion.value);
   if (!numero) return (infoCamion.textContent = "");
   const c = flota.find((x) => x.numero === numero);
   infoCamion.textContent = c
@@ -45,6 +59,10 @@ function mostrarInfoCamion() {
       : "";
 }
 inCamion.addEventListener("input", mostrarInfoCamion);
+inCamion.addEventListener("change", () => {
+  patenteANumero(inCamion);
+  mostrarInfoCamion();
+});
 
 suscribirFlota((f) => {
   flota = f;
@@ -213,7 +231,7 @@ async function rutaGoogle(o, textoLibre) {
 // ============================================================ Envío
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
-  const camion = normalizarCamion(inCamion.value);
+  const camion = resolverCamion(inCamion.value);
   const texto = inUbicacion.value.trim();
   const manual = parseInt(inMinutos.value, 10);
   if (!camion || !texto) return;
@@ -279,6 +297,9 @@ function editorRecarga(l, cerrar) {
   const f = el("form", "editor");
   const { caja, input } = campoCamion(numeroCamion(l.camion));
   input.setAttribute("list", "lista-flota");
+  input.inputMode = "text";
+  input.placeholder = "N° o patente";
+  input.addEventListener("change", () => patenteANumero(input));
   const min = el("input");
   min.type = "number";
   min.min = "1";
@@ -304,7 +325,7 @@ function editorRecarga(l, cerrar) {
   f.append(lCam, lMin, lPri, acciones);
   f.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const camion = normalizarCamion(input.value);
+    const camion = resolverCamion(input.value);
     const minutos = parseInt(min.value, 10);
     if (!camion || !(minutos > 0)) return;
     bGuardar.disabled = true;

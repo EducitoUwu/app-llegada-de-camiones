@@ -185,7 +185,13 @@ button:disabled { opacity: .5; cursor: progress; }
 .tarjeta.demorado .faltan { color: var(--error); }
 .columnas h2 .subtitulo { font-size: 16px; font-weight: 500; color: var(--suave); }
 .contador.gris { background: #6b7c93; }
-.estacionados h2 { color: #4a5668; }
+.estacionados h2 { color: #4a5668; display: inline-flex; align-items: center; gap: 10px; margin: 0; }
+.estacionados > summary { cursor: pointer; list-style: none; padding: 6px 0; }
+.estacionados > summary::-webkit-details-marker { display: none; }
+.estacionados > summary::before { content: "▸"; color: #6b7c93; font-size: 20px; margin-right: 8px; display: inline-block; transition: transform .15s; }
+.estacionados[open] > summary::before { transform: rotate(90deg); }
+.estacionados[open] > summary { margin-bottom: 12px; }
+.estacionados[hidden] { display: none; }
 .estacionados .grilla-recinto { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
 .tarjeta.estacionado { border-left-color: #6b7c93; background: #f2f4f7; box-shadow: none; padding: 10px 16px; }
 .tarjeta.estacionado .titulo, .tarjeta.estacionado .faltan { color: #4a5668; font-size: 20px; }

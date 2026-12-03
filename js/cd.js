@@ -23,6 +23,15 @@ let flota = [];
 let eventos = null; // null = Safe Card aún no responde
 let errorSafecard = null;
 
+// Estadías ("patente@entrada") que se sabe que terminaron aunque no haya salida registrada.
+const CLAVE_SALIDOS = "ccu-cd-salidos-sin-registro";
+const salioSinRegistro = new Set(JSON.parse(localStorage.getItem(CLAVE_SALIDOS) ?? "[]"));
+function guardarSalidos(enRecinto) {
+  const vigentesAdentro = new Set(enRecinto.map((c) => `${c.placa}@${c.entrada}`));
+  for (const k of salioSinRegistro) if (eventos && !vigentesAdentro.has(k)) salioSinRegistro.delete(k); // ya no hace falta
+  localStorage.setItem(CLAVE_SALIDOS, JSON.stringify([...salioSinRegistro]));
+}
+
 function estado(eta, ahora) {
   const min = (eta - ahora) / 60_000;
   if (min <= 0) return "llegando";
@@ -110,14 +119,25 @@ function render() {
     const operativos = enRecinto
       .filter((c) => !esEstacionado(c.entrada, ahora))
       .sort((a, b) => Boolean(b.aviso) - Boolean(a.aviso) || a.entrada - b.entrada);
-    const estacionados = enRecinto.filter((c) => esEstacionado(c.entrada, ahora)).sort((a, b) => b.entrada - a.entrada);
+    // Estacionados o sin salida registrada. Si Distribución avisa un recargue de ese camión después de su
+    // entrada, es que ya salió (el guardia no registró la salida): se saca de la lista y queda recordado.
+    for (const l of datos) {
+      if (l.tipo !== "recarga") continue;
+      const placa = porNumero.get(l.camion);
+      const enviado = l.eta - (l.minutos ?? 0) * 60_000;
+      for (const c of enRecinto) if (c.placa === placa && c.entrada < enviado - 5 * 60_000) salioSinRegistro.add(`${c.placa}@${c.entrada}`);
+    }
+    guardarSalidos(enRecinto);
+    const estacionados = enRecinto
+      .filter((c) => esEstacionado(c.entrada, ahora) && !salioSinRegistro.has(`${c.placa}@${c.entrada}`))
+      .sort((a, b) => b.entrada - a.entrada);
 
     const vacio = (t) => [el("p", "vacio", eventos ? t : "Consultando Safe Card…")];
     colRecinto.replaceChildren(
       ...(operativos.length ? operativos.map((c) => tarjetaRecinto(c, ahora)) : vacio("No hay camiones recargando"))
     );
     colEstacionados.replaceChildren(
-      ...(estacionados.length ? estacionados.map((c) => tarjetaRecinto(c, ahora)) : vacio("No hay camiones estacionados"))
+      ...(estacionados.length ? estacionados.map((c) => tarjetaRecinto(c, ahora)) : vacio("No hay camiones sin salida registrada"))
     );
     seccionEstacionados.hidden = false;
     cntRecinto.textContent = operativos.length;
@@ -171,7 +191,7 @@ function renderKpis() {
     tile(`Más de ${CONFIG.minutosDemora} min`, String(k.sobreDemora), k.recargues.length ? `${pctDemora} % de los recargues` : null, k.sobreDemora ? "alerta" : ""),
     tile("Hora peak", k.peak ? horaRango(k.peak.hora) : "—", k.peak ? plural(k.peak.entradas, "entrada", "entradas") : null),
     tile("Máximo a la vez", String(k.simultaneos), "Camiones recargando al mismo tiempo"),
-    tile("Ahora en el CD", String(k.enCurso), plural(k.estacionadosAhora, "estacionado", "estacionados")),
+    tile("Ahora en el CD", String(k.enCurso), `${plural(k.estacionadosAhora, "estacionado", "estacionados")} o sin salida registrada`),
     tile("Entradas / salidas", `${k.entradas} / ${k.salidas}`, k.sinEntrada ? plural(k.sinEntrada, "salida sin entrada registrada", "salidas sin entrada registrada") : "Registro de portería completo", k.sinEntrada ? "aviso" : "")
   );
 

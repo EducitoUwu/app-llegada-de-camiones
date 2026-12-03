@@ -27,10 +27,12 @@
       <h2>En el CD <span class="subtitulo">recargando</span> <span id="cnt-recinto" class="contador">0</span></h2>
       <div id="recinto" class="grilla-recinto"></div>
     </section>
-    <section id="seccion-estacionados" class="recinto estacionados" hidden>
-      <h2>Estacionados <span class="subtitulo">más de 1 h 30 adentro</span> <span id="cnt-estacionados" class="contador gris">0</span></h2>
+    <details id="seccion-estacionados" class="recinto estacionados" hidden>
+      <summary>
+        <h2>Estacionados o sin salida registrada <span class="subtitulo">más de 1 h 30 sin registrar salida</span> <span id="cnt-estacionados" class="contador gris">0</span></h2>
+      </summary>
       <div id="estacionados" class="grilla-recinto"></div>
-    </section>
+    </details>
     <div id="pie-kpis" class="pie-kpis" hidden>
       <button id="btn-kpis" class="boton-kpis" type="button">KPIs del día</button>
     </div>
