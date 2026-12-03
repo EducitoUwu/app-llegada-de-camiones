@@ -48,6 +48,8 @@ const MIN = 60_000;
 
 /**
  * KPIs de las últimas `horas` horas a partir de los eventos de barrera.
+ * Solo cuentan estadías terminadas: un camión que lleva menos de `minutosEstacionado` adentro todavía
+ * puede estar recargando o haber llegado a estacionarse por el día, así que no se sabe qué es.
  * Un recargue cuenta en el período si terminó (salió) dentro de él y duró de 3 min a `minutosEstacionado`.
  */
 export function kpisPeriodo(eventos, horas, ahora = Date.now()) {
@@ -58,7 +60,11 @@ export function kpisPeriodo(eventos, horas, ahora = Date.now()) {
     .filter((s) => s.salida >= desde && s.salida - s.entrada >= 3 * MIN && s.salida - s.entrada < limite)
     .map((s) => ({ ...s, min: (s.salida - s.entrada) / MIN }))
     .sort((a, b) => b.min - a.min);
-  const enCurso = adentro.filter((a) => !esEstacionado(a.entrada, ahora));
+  // Entraron en el período y se quedaron 1 h 30 o más (ya salieron o siguen adentro).
+  const estacionados =
+    estadias.filter((s) => s.entrada >= desde && s.salida - s.entrada >= limite).length +
+    adentro.filter((a) => a.entrada >= desde && esEstacionado(a.entrada, ahora)).length;
+  const sinDefinir = adentro.filter((a) => !esEstacionado(a.entrada, ahora)).length;
   const entradas = eventos.filter((e) => e.tipo === "in" && e.fecha >= desde);
   const salidas = eventos.filter((e) => e.tipo === "out" && e.fecha >= desde);
 
@@ -69,12 +75,10 @@ export function kpisPeriodo(eventos, horas, ahora = Date.now()) {
   }
   const peak = porHora.reduce((a, b) => (b.entradas > a.entradas ? b : a), { entradas: 0, hora: null });
 
-  // Máximo de camiones recargando a la vez (recargues terminados + los que siguen adentro).
-  const tramos = [
-    ...recargues.map((r) => [Math.max(r.entrada, desde), r.salida]),
-    ...enCurso.map((a) => [Math.max(a.entrada, desde), ahora]),
-  ];
-  const puntos = tramos.flatMap(([a, b]) => [[a, 1], [b, -1]]).sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+  // Máximo de camiones recargando a la vez (solo recargues terminados).
+  const puntos = recargues
+    .flatMap((r) => [[Math.max(r.entrada, desde), 1], [r.salida, -1]])
+    .sort((x, y) => x[0] - y[0] || x[1] - y[1]);
   let actual = 0;
   let simultaneos = 0;
   for (const [, d] of puntos) simultaneos = Math.max(simultaneos, (actual += d));
@@ -88,8 +92,8 @@ export function kpisPeriodo(eventos, horas, ahora = Date.now()) {
     promedio: mins.length ? mins.reduce((a, b) => a + b, 0) / mins.length : null,
     mediana,
     sobreDemora: mins.filter((m) => m >= CONFIG.minutosDemora).length,
-    enCurso: enCurso.length,
-    estacionadosAhora: adentro.length - enCurso.length,
+    estacionados,
+    sinDefinir,
     entradas: entradas.length,
     salidas: salidas.length,
     camiones: new Set(entradas.map((e) => e.placa)).size,

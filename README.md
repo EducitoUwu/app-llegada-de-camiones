@@ -80,6 +80,12 @@ Alternativas igual de gratuitas: Netlify o Cloudflare Pages (arrastrar la carpet
 - **Flota** (`flota.html`): tabla N° de camión ↔ patente, para que el CD reconozca cada camión. Distribución la usa como desplegable con buscador.
 - Reglas: **En el CD** = camiones adentro hace menos de `minutosEstacionado` (90 min), o sea recargando; con más tiempo pasan a **Estacionados** (pernoctan, mantención, fuera de servicio). "Demorado" solo para recargues avisados que llevan más de `minutosDemora` (45 min). Un camión "adentro" más de `horasMaxRecinto` se descarta (faltó registrar la salida).
 
+## KPIs
+
+`kpis.html` (desde el inicio) muestra los indicadores de las últimas 6, 12, 24 o 48 h con los datos de las barreras.
+Solo cuentan estadías terminadas: un camión que entró hace menos de 1 h 30 puede estar recargando o haber llegado
+a estacionarse por el día, así que no se cuenta como recargue hasta que sale (o pasa a "estacionado").
+
 ## Probar en el computador (sin gastar créditos de Netlify)
 
 ```bash

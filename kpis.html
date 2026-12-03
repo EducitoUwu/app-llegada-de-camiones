@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>KPIs — Llegada de camiones</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body class="pagina-kpis">
+  <header class="barra"><a href="index.html">← Inicio</a></header>
+  <main class="contenedor-kpis">
+    <header class="kpis-cabecera">
+      <h1 id="kpis-titulo">KPIs del CD · últimas <span id="kpis-horas">12</span> h</h1>
+      <div class="chips" id="kpis-ventana" role="group" aria-label="Período">
+        <button type="button" data-h="6">6 h</button>
+        <button type="button" data-h="12" class="activo">12 h</button>
+        <button type="button" data-h="24">24 h</button>
+        <button type="button" data-h="48">48 h</button>
+      </div>
+    </header>
+    <p id="kpis-rango" class="kpis-rango"></p>
+    <div id="kpis-cuerpo"><p class="vacio">Consultando Safe Card…</p></div>
+    <p class="kpis-nota">Solo cuentan estadías terminadas: un camión que entró hace menos de 1 h 30 puede estar
+      recargando o haber llegado a estacionarse, así que se cuenta cuando sale o cuando pasa la 1 h 30.
+      Se actualiza solo cada minuto.</p>
+  </main>
+  <script type="module" src="js/kpis.js"></script>
+</body>
+</html>
