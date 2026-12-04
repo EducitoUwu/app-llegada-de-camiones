@@ -95,7 +95,15 @@ function render() {
   const ahora = Date.now();
   reloj.textContent = new Date(ahora).toLocaleTimeString("es-CL");
   const v = vigentes(datos, ahora);
-  let rec = v.filter((l) => l.tipo === "recarga");
+  // Un camión, un aviso: si se informó dos veces, vale el último enviado.
+  const enviadoEn = (l) => l.eta - (l.minutos ?? 0) * 60_000;
+  const ultimo = new Map();
+  for (const l of v) {
+    if (l.tipo !== "recarga") continue;
+    const otro = ultimo.get(l.camion);
+    if (!otro || enviadoEn(l) >= enviadoEn(otro)) ultimo.set(l.camion, l);
+  }
+  let rec = v.filter((l) => l.tipo === "recarga" && ultimo.get(l.camion) === l);
   const rcp = v.filter((l) => l.tipo === "recepcion");
 
   // ---- Safe Card: quién está adentro, y qué avisos ya llegaron.

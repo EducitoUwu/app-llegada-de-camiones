@@ -17,6 +17,10 @@
     <p class="sub">Informa el próximo camión que viene a recargue.</p>
 
     <form id="form" class="tarjeta-form" autocomplete="off">
+      <div id="editando" class="editando-aviso" hidden>
+        <span id="editando-texto"></span>
+        <button id="cancelar-edicion" type="button" class="boton-chico">Cancelar</button>
+      </div>
       <div class="campo">
         <label for="camion">N° de camión o patente</label>
         <div class="con-prefijo">
@@ -29,7 +33,7 @@
       <div class="campo">
         <label for="ubicacion">Ubicación actual</label>
         <div class="fila">
-          <input id="ubicacion" required maxlength="600" placeholder="Pega la ubicación del GPS, una dirección o un link de Google Maps" />
+          <input id="ubicacion" maxlength="600" placeholder="Pega la ubicación del GPS, una dirección o un link de Google Maps" />
           <button id="buscar" type="button" class="boton-secundario">Buscar</button>
         </div>
         <div id="mapa" class="mapa"></div>
@@ -39,11 +43,10 @@
         <input id="prioridad" type="checkbox" />
         <span><strong>★ Prioridad</strong> — se destaca en la pantalla del CD</span>
       </label>
-      <div id="bloque-manual" hidden>
-        <label>Minutos estimados de llegada
-          <input id="minutos" type="number" min="1" max="600" placeholder="Ej: 25" />
-        </label>
-        <p id="nota-manual" class="nota"></p>
+      <div id="bloque-manual" class="campo">
+        <label for="minutos">Minutos estimados de llegada <span class="opcional">(opcional)</span></label>
+        <input id="minutos" type="number" min="1" max="600" placeholder="Ej: 25" />
+        <p id="nota-manual" class="nota">Úsalo si no se puede poner la ubicación: con minutos no hace falta ubicación.</p>
       </div>
       <button id="enviar" class="boton-principal" type="submit">Calcular y enviar</button>
       <p id="mensaje" class="mensaje" role="status"></p>

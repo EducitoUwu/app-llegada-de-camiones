@@ -66,7 +66,11 @@ export function boton(texto, clase = "boton-chico", tipo = "button") {
  * Lista de avisos con botones Modificar / Eliminar.
  * `editor(l, cerrar)` devuelve el nodo que reemplaza a la fila mientras se edita.
  */
-export function listaAvisos(ul, { vacio, titulo, detalle, editor, onEliminar }) {
+/**
+ * Lista de avisos con Modificar / Eliminar. `editor(l, cerrar)` abre un formulario en la fila;
+ * o bien `onModificar(l)` para manejar la modificación en otro lado.
+ */
+export function listaAvisos(ul, { vacio, titulo, detalle, editor, onModificar, onEliminar }) {
   let items = [];
   let editando = null;
 
@@ -85,6 +89,7 @@ export function listaAvisos(ul, { vacio, titulo, detalle, editor, onEliminar }) 
     const bMod = boton("Modificar");
     const bEli = boton("Eliminar", "boton-chico peligro");
     bMod.addEventListener("click", () => {
+      if (onModificar) return onModificar(l);
       editando = l.id;
       li.classList.add("editando");
       li.replaceChildren(

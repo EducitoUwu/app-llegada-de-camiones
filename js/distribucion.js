@@ -4,7 +4,7 @@ import {
   actualizarLlegada, agregarLlegada, eliminarLlegada, suscribirFlota, suscribirLlegadas, vigentes,
 } from "./store.js";
 import {
-  avisoDemo, boton, campoCamion, el, faltan, hora, listaAvisos, mensaje, normalizarCamion, numeroCamion,
+  avisoDemo, el, faltan, hora, listaAvisos, mensaje, normalizarCamion, numeroCamion,
 } from "./comun.js";
 import { normalizarPatente } from "./recinto.js";
 
@@ -16,7 +16,6 @@ const inUbicacion = document.getElementById("ubicacion");
 const btnBuscar = document.getElementById("buscar");
 const inPrioridad = document.getElementById("prioridad");
 const inMinutos = document.getElementById("minutos");
-const bloqueManual = document.getElementById("bloque-manual");
 const btn = document.getElementById("enviar");
 const msg = document.getElementById("mensaje");
 const lista = document.getElementById("lista");
@@ -24,11 +23,45 @@ const lista = document.getElementById("lista");
 const proveedor = CONFIG.orsApiKey ? "ors" : CONFIG.googleMapsApiKey ? "google" : null;
 const hayApi = Boolean(proveedor);
 if (!hayApi) {
-  bloqueManual.hidden = false;
   inMinutos.required = true;
   document.getElementById("nota-manual").textContent =
     "Sin API de rutas configurada: ingresa los minutos estimados a mano.";
 }
+
+// ============================================================ Modificar un aviso (en el mismo formulario)
+const cajaEditando = document.getElementById("editando");
+const txtEditando = document.getElementById("editando-texto");
+let editando = null; // aviso que se está modificando, o null
+
+function empezarEdicion(l) {
+  editando = l;
+  inCamion.value = numeroCamion(l.camion);
+  mostrarInfoCamion();
+  inPrioridad.checked = Boolean(l.prioridad);
+  inUbicacion.value = "";
+  inMinutos.value = "";
+  limpiarPunto();
+  txtEditando.textContent = `Modificando el aviso de ${l.camion}: pon su ubicación actual (o los minutos) y guarda.`;
+  cajaEditando.hidden = false;
+  btn.textContent = "Recalcular y guardar cambios";
+  mensaje(msg, "");
+  form.scrollIntoView({ behavior: "smooth", block: "start" });
+  inUbicacion.focus({ preventScroll: true });
+}
+
+function terminarEdicion() {
+  editando = null;
+  cajaEditando.hidden = true;
+  btn.textContent = "Calcular y enviar";
+}
+
+document.getElementById("cancelar-edicion").addEventListener("click", () => {
+  terminarEdicion();
+  form.reset();
+  infoCamion.textContent = "";
+  limpiarPunto();
+  mensaje(msg, "");
+});
 
 // ============================================================ Flota (desplegable con buscador)
 const datalist = document.getElementById("lista-flota");
@@ -234,7 +267,12 @@ form.addEventListener("submit", async (e) => {
   const camion = resolverCamion(inCamion.value);
   const texto = inUbicacion.value.trim();
   const manual = parseInt(inMinutos.value, 10);
-  if (!camion || !texto) return;
+  if (!camion) return;
+  if (!texto && !(manual > 0)) {
+    mensaje(msg, "Pon la ubicación actual del camión o los minutos estimados.", "error");
+    inUbicacion.focus();
+    return;
+  }
 
   // Coordenadas pegadas en el campo cuentan como punto.
   if (!punto && extraerCoords(texto)) {
@@ -261,27 +299,31 @@ form.addEventListener("submit", async (e) => {
           proveedor === "ors" ? await rutaORS(punto) : await rutaGoogle(punto, texto));
       } catch (err) {
         console.error(err);
-        bloqueManual.hidden = false;
         inMinutos.focus();
         mensaje(msg, `No se pudo calcular la ruta (${err.message}). Ingresa los minutos a mano y vuelve a enviar.`, "error");
         return;
       }
     }
-    const origen = punto?.etiqueta ?? texto;
+    const origen = punto?.etiqueta ?? (texto || "Minutos ingresados a mano");
     const eta = Date.now() + minutos * 60_000;
     const prioridad = inPrioridad.checked;
-    await agregarLlegada({ tipo: "recarga", camion, origen, eta, minutos, km: km ?? null, prioridad });
+    const aviso = { camion, origen, eta, minutos, km: km ?? null, prioridad };
+    // Un camión tiene un solo aviso: si ya había uno vigente, se reemplaza por el nuevo.
+    const anterior = editando ?? vigentes(datos).find((l) => l.tipo === "recarga" && l.camion === camion);
+    if (anterior) await actualizarLlegada(anterior.id, aviso);
+    else await agregarLlegada({ tipo: "recarga", ...aviso });
+    // Si quedaron otros avisos del mismo camión (p. ej. se cambió el N° al modificar), se borran.
+    const repetidos = vigentes(datos).filter((l) => l.tipo === "recarga" && l.camion === camion && l.id !== anterior?.id);
+    if (anterior) await Promise.all(repetidos.map((l) => eliminarLlegada(l.id)));
+    const que = editando ? "modificado" : anterior ? "actualizado (reemplaza el aviso anterior)" : "enviado";
     mensaje(
       msg,
-      `Camión ${camion}${prioridad ? " (★ prioridad)" : ""} enviado: llega aprox. a las ${hora(eta)} (${minutos} min${km ? `, ${km.toFixed(1)} km` : ""}).`
+      `Camión ${camion}${prioridad ? " (★ prioridad)" : ""} ${que}: llega aprox. a las ${hora(eta)} (${minutos} min${km ? `, ${km.toFixed(1)} km` : ""}).`
     );
+    terminarEdicion();
     form.reset();
     infoCamion.textContent = "";
     limpiarPunto();
-    if (hayApi) {
-      bloqueManual.hidden = true;
-      inMinutos.required = false;
-    }
     inCamion.focus();
   } catch (err) {
     console.error(err);
@@ -292,66 +334,14 @@ form.addEventListener("submit", async (e) => {
 });
 
 // ============================================================ Avisos enviados (modificar / eliminar)
-/** Formulario para modificar N° de camión y minutos que faltan. */
-function editorRecarga(l, cerrar) {
-  const f = el("form", "editor");
-  const { caja, input } = campoCamion(numeroCamion(l.camion));
-  input.setAttribute("list", "lista-flota");
-  input.inputMode = "text";
-  input.placeholder = "N° o patente";
-  input.addEventListener("change", () => patenteANumero(input));
-  const min = el("input");
-  min.type = "number";
-  min.min = "1";
-  min.max = "600";
-  min.required = true;
-  min.value = Math.max(1, Math.ceil((l.eta - Date.now()) / 60_000));
-  const lCam = el("label", null, "N° de camión");
-  const lMin = el("label", null, "Minutos que faltan");
-  lCam.append(caja);
-  lMin.append(min);
-  const lPri = el("label", "check-prioridad");
-  const pri = el("input");
-  pri.type = "checkbox";
-  pri.checked = Boolean(l.prioridad);
-  const txtPri = el("span");
-  txtPri.append(el("strong", null, "★ Prioridad"));
-  lPri.append(pri, txtPri);
-  const bGuardar = boton("Guardar", "boton-chico primario", "submit");
-  const bCancelar = boton("Cancelar");
-  bCancelar.addEventListener("click", cerrar);
-  const acciones = el("div", "acciones");
-  acciones.append(bGuardar, bCancelar);
-  f.append(lCam, lMin, lPri, acciones);
-  f.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const camion = resolverCamion(input.value);
-    const minutos = parseInt(min.value, 10);
-    if (!camion || !(minutos > 0)) return;
-    bGuardar.disabled = true;
-    try {
-      await actualizarLlegada(l.id, {
-        camion, minutos, prioridad: pri.checked, eta: Date.now() + minutos * 60_000,
-      });
-      mensaje(msg, `Aviso de ${camion} modificado.`);
-      cerrar();
-    } catch (err) {
-      console.error(err);
-      alert(`No se pudo modificar: ${err.message}`);
-      bGuardar.disabled = false;
-    }
-  });
-  setTimeout(() => input.focus());
-  return f;
-}
-
 const avisos = listaAvisos(lista, {
   vacio: "Ningún camión informado todavía.",
   titulo: (l) => (l.prioridad ? `★ ${l.camion} · Prioridad` : l.camion),
   detalle: (l) => `${l.origen} · llega ${hora(l.eta)} (${faltan(l.eta)})`,
-  editor: editorRecarga,
+  onModificar: empezarEdicion,
   onEliminar: async (l) => {
     await eliminarLlegada(l.id);
+    if (editando?.id === l.id) terminarEdicion();
     mensaje(msg, `Aviso de ${l.camion} eliminado.`);
   },
 });
