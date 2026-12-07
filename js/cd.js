@@ -53,7 +53,8 @@ function tarjeta(l, ahora) {
     if (l.prioridad) titulo.append(el("span", "sello-prioridad", "★ PRIORIDAD"));
     izq.append(titulo);
   } else {
-    izq.append(el("div", "titulo", `${l.pallets} pallets`), el("div", "detalle", "Desde Centro Logístico"));
+    if (l.pallets) izq.append(el("div", "titulo", `${l.pallets} pallets`), el("div", "detalle", "Desde Centro Logístico"));
+    else izq.append(el("div", "titulo", "Acarreo"), el("div", "detalle", `En ruta${l.km ? ` · ${Math.round(l.km)} km` : ""}`));
   }
   const der = el("div", "tiempo");
   der.append(el("div", "faltan", faltan(l.eta, ahora)), el("div", "detalle", hora(l.eta)));

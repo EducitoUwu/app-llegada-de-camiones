@@ -1,5 +1,4 @@
-import { CONFIG } from "./config.js";
-import { extraerCoords, geocodificar } from "./geocodificar.js";
+import { proveedor, selectorUbicacion } from "./ubicacion.js";
 import {
   actualizarLlegada, agregarLlegada, eliminarLlegada, suscribirFlota, suscribirLlegadas, vigentes,
 } from "./store.js";
@@ -20,7 +19,6 @@ const btn = document.getElementById("enviar");
 const msg = document.getElementById("mensaje");
 const lista = document.getElementById("lista");
 
-const proveedor = CONFIG.orsApiKey ? "ors" : CONFIG.googleMapsApiKey ? "google" : null;
 const hayApi = Boolean(proveedor);
 if (!hayApi) {
   inMinutos.required = true;
@@ -109,157 +107,11 @@ suscribirFlota((f) => {
   mostrarInfoCamion();
 });
 
-// ============================================================ Mapa (Leaflet + OpenStreetMap)
-// Punto de origen elegido: { lat, lng, etiqueta } o null.
-let punto = null;
-const CD = [CONFIG.destino.lat, CONFIG.destino.lng];
-const mapa = L.map("mapa").setView(CD, 11);
-L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-  maxZoom: 19,
-  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-}).addTo(mapa);
-L.circleMarker(CD, { radius: 9, color: "#1d7a46", fillColor: "#2e9d5b", fillOpacity: 1 })
-  .addTo(mapa)
-  .bindTooltip(CONFIG.destino.nombre, { permanent: false });
-
-const marcador = L.marker(CD, { draggable: true });
-marcador.on("dragend", () => {
-  const { lat, lng } = marcador.getLatLng();
-  fijarPunto(lat, lng, null, { centrar: false });
+// ============================================================ Ubicación (mapa + ruta)
+const ubic = selectorUbicacion({
+  mapaId: "mapa", input: inUbicacion, btnBuscar, msg, textoBoton: "Calcular y enviar",
 });
-mapa.on("click", (e) => fijarPunto(e.latlng.lat, e.latlng.lng, null, { centrar: false }));
-
-/** Pone el marcador del camión. Sin etiqueta, intenta ponerle un nombre con geocodificación inversa. */
-async function fijarPunto(lat, lng, etiqueta, { centrar = true } = {}) {
-  punto = { lat, lng, etiqueta: etiqueta ?? `${lat.toFixed(5)}, ${lng.toFixed(5)}` };
-  marcador.setLatLng([lat, lng]).addTo(mapa);
-  if (centrar) mapa.setView([lat, lng], 14);
-  if (etiqueta) {
-    inUbicacion.value = etiqueta;
-    return;
-  }
-  inUbicacion.value = punto.etiqueta;
-  if (proveedor !== "ors") return;
-  const actual = punto;
-  try {
-    const nombre = await orsReverso(lat, lng);
-    if (nombre && punto === actual) {
-      punto.etiqueta = nombre;
-      inUbicacion.value = nombre;
-    }
-  } catch (err) {
-    console.warn("Geocodificación inversa falló:", err);
-  }
-}
-
-function limpiarPunto() {
-  punto = null;
-  marcador.remove();
-  mapa.setView(CD, 11);
-}
-
-// Si se edita el texto a mano, el punto anterior deja de valer.
-inUbicacion.addEventListener("input", () => {
-  if (punto) {
-    punto = null;
-    marcador.remove();
-  }
-});
-// Enter en el campo de ubicación busca, no envía.
-inUbicacion.addEventListener("keydown", (e) => {
-  if (e.key === "Enter") {
-    e.preventDefault();
-    buscar();
-  }
-});
-btnBuscar.addEventListener("click", buscar);
-
-async function buscar() {
-  const texto = inUbicacion.value.trim();
-  if (!texto) return;
-  btnBuscar.disabled = true;
-  mensaje(msg, "Buscando ubicación… (puede tardar unos segundos)", "info");
-  try {
-    const r = await geocodificar(texto);
-    await fijarPunto(r.lat, r.lng, r.etiqueta);
-    mensaje(msg, `Ubicación encontrada (${r.precision}). Revisa el mapa; si no es correcto, toca el lugar exacto.`, "info");
-  } catch (err) {
-    mensaje(msg, err.message, "error");
-  } finally {
-    btnBuscar.disabled = false;
-  }
-}
-
-// ============================================================ Cálculo de ruta
-const conRegion = (texto) =>
-  /chile|coquimbo|serena/i.test(texto) ? texto : texto + CONFIG.sufijoDireccion;
-
-const resultado = (segundos, metros) => ({
-  minutos: Math.max(1, Math.round((segundos / 60) * (CONFIG.factorCamion[proveedor] ?? 1))),
-  km: (metros ?? 0) / 1000,
-});
-
-// ---------- OpenRouteService / HeiGIT (perfil camión, sin tráfico) ----------
-const HEIGIT = "https://api.heigit.org";
-
-async function orsJson(url) {
-  const res = await fetch(url);
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error?.message ?? data.error ?? `HTTP ${res.status}`);
-  return data;
-}
-
-async function orsReverso(lat, lng) {
-  const p = new URLSearchParams({
-    api_key: CONFIG.orsApiKey,
-    "point.lat": lat,
-    "point.lon": lng,
-    size: "1",
-  });
-  const data = await orsJson(`${HEIGIT}/pelias/v1/reverse?${p}`);
-  return data.features?.[0]?.properties?.label ?? null;
-}
-
-async function rutaORS(o) {
-  const p = new URLSearchParams({
-    api_key: CONFIG.orsApiKey,
-    start: `${o.lng},${o.lat}`,
-    end: `${CONFIG.destino.lng},${CONFIG.destino.lat}`,
-  });
-  const data = await orsJson(`${HEIGIT}/openrouteservice/v2/directions/driving-hgv?${p}`);
-  const s = data.features?.[0]?.properties?.summary;
-  if (!s) throw new Error("No se encontró una ruta para esa ubicación.");
-  return resultado(s.duration, s.distance);
-}
-
-// ---------- Google Routes API (con tráfico) ----------
-async function rutaGoogle(o, textoLibre) {
-  const res = await fetch("https://routes.googleapis.com/directions/v2:computeRoutes", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Goog-Api-Key": CONFIG.googleMapsApiKey,
-      "X-Goog-FieldMask": "routes.duration,routes.distanceMeters",
-    },
-    body: JSON.stringify({
-      origin: o
-        ? { location: { latLng: { latitude: o.lat, longitude: o.lng } } }
-        : { address: conRegion(textoLibre) },
-      destination: {
-        location: { latLng: { latitude: CONFIG.destino.lat, longitude: CONFIG.destino.lng } },
-      },
-      travelMode: "DRIVE",
-      routingPreference: "TRAFFIC_AWARE",
-      regionCode: "CL",
-      languageCode: "es-419",
-    }),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error?.message ?? `HTTP ${res.status}`);
-  const ruta = data.routes?.[0];
-  if (!ruta) throw new Error("No se encontró una ruta para esa ubicación.");
-  return resultado(parseInt(ruta.duration, 10), ruta.distanceMeters);
-}
+const limpiarPunto = () => ubic.limpiar();
 
 // ============================================================ Envío
 form.addEventListener("submit", async (e) => {
@@ -274,18 +126,7 @@ form.addEventListener("submit", async (e) => {
     return;
   }
 
-  // Coordenadas pegadas en el campo cuentan como punto.
-  if (!punto && extraerCoords(texto)) {
-    const c = extraerCoords(texto);
-    await fijarPunto(c.lat, c.lng, null);
-  }
-
-  // Con OpenRouteService hace falta un punto confirmado en el mapa (su búsqueda de calles es imprecisa).
-  if (!(manual > 0) && proveedor === "ors" && !punto) {
-    await buscar();
-    if (punto) mensaje(msg, "Revisa el punto en el mapa y presiona «Calcular y enviar» de nuevo.", "info");
-    return;
-  }
+  if (!(manual > 0) && !(await ubic.listoParaCalcular(texto))) return;
 
   btn.disabled = true;
   mensaje(msg, "Calculando hora de llegada…", "info");
@@ -295,8 +136,7 @@ form.addEventListener("submit", async (e) => {
       minutos = manual;
     } else {
       try {
-        ({ minutos, km } =
-          proveedor === "ors" ? await rutaORS(punto) : await rutaGoogle(punto, texto));
+        ({ minutos, km } = await ubic.calcular(texto));
       } catch (err) {
         console.error(err);
         inMinutos.focus();
@@ -304,7 +144,7 @@ form.addEventListener("submit", async (e) => {
         return;
       }
     }
-    const origen = punto?.etiqueta ?? (texto || "Minutos ingresados a mano");
+    const origen = ubic.punto?.etiqueta ?? (texto || "Minutos ingresados a mano");
     const eta = Date.now() + minutos * 60_000;
     const prioridad = inPrioridad.checked;
     const aviso = { camion, origen, eta, minutos, km: km ?? null, prioridad };

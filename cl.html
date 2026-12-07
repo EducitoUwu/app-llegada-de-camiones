@@ -3,18 +3,48 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Centro Logístico — Llegada de camiones</title>
+  <title>Acarreo — Llegada de camiones</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body class="pagina-form">
   <header class="barra"><a href="index.html">← Inicio</a></header>
   <main class="contenedor">
-    <h1>Centro Logístico</h1>
-    <p class="sub">Toca la cantidad de pallets del camión que sale a recepción. Llega al CD en ~<span id="minutos-cl"></span> min.</p>
+    <h1>Acarreo</h1>
+    <p class="sub">Informa los camiones que vienen a recepción en el CD.</p>
 
+    <h2>Desde el Centro Logístico</h2>
+    <p class="sub">Toca la cantidad de pallets del camión que sale. Llega al CD en ~<span id="minutos-cl"></span> min.</p>
     <div id="botones" class="botones"></div>
-
     <p id="mensaje" class="mensaje" role="status"></p>
+
+    <h2>Desde otra ciudad</h2>
+    <p class="sub">Camión de acarreo en ruta (por ejemplo, desde Santiago): pon dónde viene y se calcula a qué hora se recepciona en el CD.</p>
+    <form id="form" class="tarjeta-form" autocomplete="off">
+      <div id="editando" class="editando-aviso" hidden>
+        <span id="editando-texto"></span>
+        <button id="cancelar-edicion" type="button" class="boton-chico">Cancelar</button>
+      </div>
+      <div class="campo">
+        <label for="ubicacion">Ubicación actual</label>
+        <div class="fila">
+          <input id="ubicacion" maxlength="600" placeholder="Pega la ubicación del GPS, una dirección, una ciudad o un link de Google Maps" />
+          <button id="buscar" type="button" class="boton-secundario">Buscar</button>
+        </div>
+        <div id="mapa" class="mapa"></div>
+        <p class="nota">Pega la ubicación tal como sale en el GPS (o una dirección, una ciudad o un link de Google Maps) y presiona Buscar. También puedes tocar el mapa o arrastrar el marcador.</p>
+      </div>
+      <div class="campo">
+        <label for="minutos">Minutos estimados de llegada <span class="opcional">(opcional)</span></label>
+        <input id="minutos" type="number" min="1" max="700" placeholder="Ej: 420" />
+        <p id="nota-manual" class="nota">Úsalo si no se puede poner la ubicación: con minutos no hace falta ubicación.</p>
+      </div>
+      <button id="enviar" class="boton-principal" type="submit">Calcular y enviar</button>
+      <p id="mensaje-ruta" class="mensaje" role="status"></p>
+    </form>
 
     <h2>Avisos enviados</h2>
     <ul id="lista" class="lista"></ul>

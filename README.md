@@ -5,7 +5,7 @@ Página web con 3 pantallas para saber qué camiones vienen al Centro de Distrib
 | Pantalla | Quién la usa | Qué hace |
 |---|---|---|
 | `distribucion.html` | Distribución | Ingresa N° de camión + ubicación actual → calcula hora estimada de llegada con OpenRouteService o Google Routes (o minutos a mano) |
-| `cl.html` | Centro Logístico | Toca la cantidad de pallets (10, 28 u otra) → llega en 5 min fijos |
+| `cl.html` | Acarreo | Centro Logístico: toca la cantidad de pallets (10 o 28) → llega en 5 min fijos. Desde otra ciudad (ej. Santiago): ubicación o minutos → hora de recepción en el CD |
 | `cd.html` | Centro de Distribución | Pantalla solo de visualización (ideal en un TV). Se actualiza sola y cada camión desaparece 10 min después de su hora estimada |
 
 Es HTML + JavaScript puro (sin instalar nada, sin build). Los datos se comparten en tiempo real con **Firebase Firestore** (plan gratuito).

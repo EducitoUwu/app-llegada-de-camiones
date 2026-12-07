@@ -10,7 +10,7 @@
 // Servicios: OpenRouteService/Pelias (números) y Nominatim de OpenStreetMap (cruces, calles, comunas).
 import { CONFIG } from "./config.js";
 
-const REGION = "Región de Coquimbo";
+const REGION = "Región de Coquimbo"; // si el texto del GPS no trae la región
 
 export const PRECISION = {
   coordenadas: "coordenadas exactas",
@@ -38,7 +38,8 @@ export function parsearDireccionGPS(texto) {
 
   const comuna = partes[1];
   const original = partes[0];
-  const r = { comuna, calle: null, numero: null, cruces: [], etiqueta: `${original}, ${comuna}` };
+  const region = partes.find((x) => /^regi[oó]n\b/i.test(x)) ?? REGION;
+  const r = { comuna, region, calle: null, numero: null, cruces: [], etiqueta: `${original}, ${comuna}` };
 
   const seg = original.replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
   if (!seg || /^s\/?n$/i.test(seg)) return r;
@@ -68,14 +69,15 @@ export function parsearDireccionGPS(texto) {
 
 /**
  * Devuelve { lat, lng, etiqueta, precision } o lanza un error si no encontró nada.
+ * `sufijo` se agrega a una dirección escrita a mano que no dice el país (por defecto, la Región de Coquimbo).
  */
-export async function geocodificar(texto) {
+export async function geocodificar(texto, { sufijo = CONFIG.sufijoDireccion } = {}) {
   const c = extraerCoords(texto);
   if (c) return { ...c, etiqueta: null, precision: PRECISION.coordenadas };
 
   const gps = parsearDireccionGPS(texto);
   if (!gps) {
-    const r = await peliasBuscar(conRegion(texto));
+    const r = await peliasBuscar(/chile/i.test(texto) ? texto : texto + sufijo);
     if (!r) throw new Error("No se encontró esa dirección. Toca el mapa donde está el camión.");
     return { ...r, precision: PRECISION.texto };
   }
@@ -83,18 +85,18 @@ export async function geocodificar(texto) {
   const intentos = [];
   if (gps.calle && gps.numero && CONFIG.orsApiKey) {
     intentos.push(async () => {
-      const r = await peliasBuscar(`${gps.calle} ${gps.numero}, ${gps.comuna}, ${REGION}, Chile`);
+      const r = await peliasBuscar(`${gps.calle} ${gps.numero}, ${gps.comuna}, ${gps.region}, Chile`);
       return r?.capa === "address" ? { ...r, precision: PRECISION.numero } : null;
     });
   }
   if (gps.calle) {
     let lineasCalle = null;
-    const calle = async () => (lineasCalle ??= await nominatimLineas(gps.calle, gps.comuna));
+    const calle = async () => (lineasCalle ??= await nominatimLineas(gps.calle, gps.comuna, gps.region));
     for (const cruce of gps.cruces) {
       intentos.push(async () => {
         const a = await calle();
         if (!a.length) return null;
-        const p = puntoDeCruce(a, await nominatimLineas(cruce, gps.comuna));
+        const p = puntoDeCruce(a, await nominatimLineas(cruce, gps.comuna, gps.region));
         return p && { ...p, precision: PRECISION.cruce };
       });
     }
@@ -102,13 +104,13 @@ export async function geocodificar(texto) {
       // Calles largas (ej. Ruta 5): el punto de la calle más cercano al centro de la comuna.
       const a = await calle();
       if (!a.length) return null;
-      const centro = await nominatimPunto(gps.comuna);
+      const centro = await nominatimPunto(gps.comuna, gps.region);
       const p = centro ? puntoMasCercano(a, centro) : { lat: a[0][0][1], lng: a[0][0][0] };
       return { ...p, precision: PRECISION.calle };
     });
   }
   intentos.push(async () => {
-    const r = await nominatimPunto(gps.comuna);
+    const r = await nominatimPunto(gps.comuna, gps.region);
     return r && { ...r, precision: PRECISION.comuna };
   });
 
@@ -124,9 +126,6 @@ export async function geocodificar(texto) {
 }
 
 // ------------------------------------------------------------ Servicios
-
-const conRegion = (texto) =>
-  /chile|coquimbo|serena/i.test(texto) ? texto : texto + CONFIG.sufijoDireccion;
 
 async function conTimeout(url, opciones = {}, ms = 10_000) {
   const ctrl = new AbortController();
@@ -159,12 +158,12 @@ async function peliasBuscar(texto) {
 
 // ---------- Nominatim (OpenStreetMap). Política de uso: máximo 1 consulta por segundo.
 let ultimaNominatim = 0;
-async function nominatim(params) {
+async function nominatim(params, region = REGION) {
   const espera = ultimaNominatim + 1100 - Date.now();
   if (espera > 0) await new Promise((r) => setTimeout(r, espera));
   ultimaNominatim = Date.now();
   const p = new URLSearchParams({
-    state: REGION,
+    state: region,
     country: "Chile",
     format: "jsonv2",
     "accept-language": "es",
@@ -176,14 +175,14 @@ async function nominatim(params) {
 }
 
 /** Centro de una comuna. */
-async function nominatimPunto(comuna) {
-  const d = (await nominatim({ city: comuna, limit: "1" }))[0];
+async function nominatimPunto(comuna, region) {
+  const d = (await nominatim({ city: comuna, limit: "1" }, region))[0];
   return d ? { lat: +d.lat, lng: +d.lon } : null;
 }
 
 /** Todos los tramos de una calle dentro de la comuna, como listas de [lng, lat]. */
-async function nominatimLineas(calle, comuna) {
-  const d = await nominatim({ street: calle, city: comuna, limit: "40", dedupe: "0", polygon_geojson: "1" });
+async function nominatimLineas(calle, comuna, region) {
+  const d = await nominatim({ street: calle, city: comuna, limit: "40", dedupe: "0", polygon_geojson: "1" }, region);
   const lineas = [];
   for (const x of d) {
     const g = x.geojson;
