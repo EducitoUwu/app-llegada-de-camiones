@@ -66,11 +66,13 @@ function tarjeta(l, ahora) {
 function tarjetaRecinto(c, ahora) {
   const estacionado = esEstacionado(c.entrada, ahora);
   const min = (ahora - c.entrada) / 60_000;
-  // Solo un recargue avisado por Distribución puede estar "demorado".
-  const demorado = Boolean(c.aviso) && !estacionado && min >= CONFIG.minutosDemora;
+  // Más de 20 min adentro: amarillo; más de 30: rojo (CONFIG.minutosAmarillo / minutosRojo).
+  const demorado = !estacionado && min >= CONFIG.minutosRojo;
+  const lento = !estacionado && !demorado && min >= CONFIG.minutosAmarillo;
   const clases = ["tarjeta", "adentro"];
   if (estacionado) clases.push("estacionado");
   if (demorado) clases.push("demorado");
+  if (lento) clases.push("lento");
   if (c.aviso?.prioridad && !estacionado) clases.push("prioridad");
   const t = el("article", clases.join(" "));
 
@@ -86,7 +88,7 @@ function tarjetaRecinto(c, ahora) {
   izq.append(el("div", "detalle", detalle));
 
   const der = el("div", "tiempo");
-  const estadoTxt = estacionado ? "Estacionado" : demorado ? "Demorado" : "En recarga";
+  const estadoTxt = estacionado ? "Estacionado" : demorado ? "Demorado" : lento ? `Más de ${CONFIG.minutosAmarillo} min` : "En recarga";
   der.append(el("div", "faltan", duracion(ahora - c.entrada)), el("div", "detalle", estadoTxt));
   t.append(izq, der);
   return t;

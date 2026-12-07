@@ -56,7 +56,10 @@ export const CONFIG = {
   // Un camión "adentro" por más horas que esto se descarta (seguramente faltó registrar la salida).
   // Si el guardia no registró una salida, se corrige solo cuando el camión vuelve a entrar.
   horasMaxRecinto: 72,
-  // Minutos de un recargue avisado a partir de los cuales la tarjeta se marca como demorada.
+  // Pantalla del CD: minutos adentro con los que la tarjeta de "En el CD" se pone amarilla y luego roja.
+  minutosAmarillo: 20,
+  minutosRojo: 30,
+  // KPIs: un recargue de más minutos que esto cuenta como largo.
   minutosDemora: 45,
   // Con más minutos que esto adentro, el camión pasa de "En el CD" a "Estacionados"
   // (quedó a pernoctar, en mantención, fuera de servicio, etc.).
