@@ -2,6 +2,7 @@ import { CONFIG } from "./config.js";
 import { suscribirFlota, suscribirLlegadas, vigentes } from "./store.js";
 import { calcularRecinto, esEstacionado, leerEventos } from "./recinto.js";
 import { avisoDemo, el, faltan, hora } from "./comun.js";
+import { duracion as duracionMin } from "./acarreo.js";
 
 avisoDemo();
 
@@ -46,6 +47,7 @@ function duracion(ms) {
 }
 
 function tarjeta(l, ahora) {
+  if (l.parado) return tarjetaParado(l);
   const t = el("article", `tarjeta ${estado(l.eta, ahora)}${l.prioridad ? " prioridad" : ""}`);
   const izq = el("div");
   if (l.tipo === "recarga") {
@@ -54,10 +56,23 @@ function tarjeta(l, ahora) {
     izq.append(titulo);
   } else {
     if (l.pallets) izq.append(el("div", "titulo", `${l.pallets} pallets`), el("div", "detalle", "Desde Centro Logístico"));
-    else izq.append(el("div", "titulo", "Acarreo"), el("div", "detalle", `En ruta${l.km ? ` · ${Math.round(l.km)} km` : ""}`));
+    else izq.append(el("div", "titulo", l.patente ?? "Acarreo"), el("div", "detalle", `Acarreo en ruta${l.km ? ` · ${Math.round(l.km)} km` : ""}`));
+    if (l.comentario) izq.append(el("div", "comentario", `💬 ${l.comentario}`));
   }
   const der = el("div", "tiempo");
   der.append(el("div", "faltan", faltan(l.eta, ahora)), el("div", "detalle", hora(l.eta)));
+  t.append(izq, der);
+  return t;
+}
+
+/** Acarreo parado en ruta: la cuenta regresiva queda detenida. */
+function tarjetaParado(l) {
+  const t = el("article", "tarjeta parado");
+  const izq = el("div");
+  izq.append(el("div", "titulo", l.patente ?? "Acarreo"), el("div", "detalle", `Parado en ruta desde las ${hora(l.parado.desde)}`));
+  if (l.comentario) izq.append(el("div", "comentario", `💬 ${l.comentario}`));
+  const der = el("div", "tiempo");
+  der.append(el("div", "faltan", "⏸ Parado"), el("div", "detalle", `le faltaban ${duracionMin(l.parado.restanteMin)}`));
   t.append(izq, der);
   return t;
 }
@@ -107,7 +122,10 @@ function render() {
     if (!otro || enviadoEn(l) >= enviadoEn(otro)) ultimo.set(l.camion, l);
   }
   let rec = v.filter((l) => l.tipo === "recarga" && ultimo.get(l.camion) === l);
-  const rcp = v.filter((l) => l.tipo === "recepcion");
+  // Recepción: los acarreos aún sin ubicación (cargados del reporte) se ven en «Acarreo detalle»; los parados, al final.
+  const rcp = v
+    .filter((l) => l.tipo === "recepcion" && l.eta != null)
+    .sort((a, b) => Boolean(a.parado) - Boolean(b.parado));
 
   // ---- Safe Card: quién está adentro, y qué avisos ya llegaron.
   if (CONFIG.recintoUrl) {

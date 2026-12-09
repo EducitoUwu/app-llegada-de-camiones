@@ -262,3 +262,57 @@ textarea { font: inherit; font-size: 16px; padding: 10px; border: 1px solid var(
 }
 .editando-aviso[hidden] { display: none; }
 .opcional { font-weight: 400; color: var(--suave); }
+
+/* ---------- Acarreo: comentarios, parado en ruta y reporte de tránsito ---------- */
+.tarjeta .comentario { font-size: 16px; color: #6b4e00; background: #fff7e0; border-radius: 6px; padding: 2px 8px; margin-top: 6px; display: inline-block; }
+.tarjeta.parado { border-left-color: #e07b00; background: #fff4e5; }
+.tarjeta.parado .faltan { color: #b35f00; }
+.contador.naranjo { background: #e07b00; }
+.reporte { margin-bottom: 20px; }
+.reporte input[type="file"] { font-size: 16px; padding: 10px; }
+.lista-reporte { max-height: 320px; overflow-y: auto; margin-bottom: 12px; }
+.lista-reporte li.aviso { padding: 8px 12px; }
+.lista-reporte .info strong { font-size: 16px; }
+.acciones-reporte { display: flex; gap: 8px; flex-wrap: wrap; }
+.acciones-reporte .boton-principal { flex: 1; }
+.acciones-reporte .boton-secundario { padding: 0 18px; min-height: 48px; }
+h2 .enlace-detalle { font-size: 15px; font-weight: 600; color: var(--verde); margin-left: 8px; }
+
+/* ---------- Acarreo detalle ---------- */
+.cabecera-izq { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+.cabecera .volver { color: #fff; text-decoration: none; font-weight: 600; opacity: .9; }
+.cabecera .volver:hover { text-decoration: underline; }
+.barra-buscar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 16px 32px 0; }
+.barra-buscar input { max-width: 520px; }
+.acarreo-columnas { gap: 24px; }
+.acarreo-columnas h2 { font-size: 22px; margin-bottom: 12px; }
+button.tarjeta-carga { width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+button.tarjeta-carga:hover { border-color: var(--verde); box-shadow: 0 6px 18px rgba(0, 90, 43, .16); }
+.tarjeta-carga .titulo, .tarjeta-carga .faltan { font-size: 26px; }
+.tarjeta-carga.estacionado .faltan { font-size: 18px; }
+
+.dialogo-carga { width: min(900px, calc(100vw - 32px)); max-height: calc(100vh - 32px); border: none; border-radius: 16px; padding: 0; box-shadow: 0 20px 60px rgba(0, 0, 0, .3); }
+.dialogo-carga::backdrop { background: rgba(10, 30, 18, .55); }
+.dialogo-cabecera { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 20px; background: var(--verde); color: #fff; }
+.dialogo-cabecera h2 { margin: 0; font-size: 26px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+#detalle-cuerpo { padding: 16px 20px 24px; display: grid; gap: 16px; }
+.sello-estado { font-size: 14px; font-weight: 700; padding: 3px 12px; border-radius: 999px; background: #fff; color: var(--verde-oscuro); }
+.sello-estado.parado { background: #ffe0b8; color: #8a4a00; }
+.sello-estado.sin-ubicacion { background: #e3e7ee; color: #4a5668; }
+.datos-carga { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; margin: 0; }
+.datos-carga dt { color: var(--suave); font-weight: 600; }
+.datos-carga dd { margin: 0; overflow-wrap: anywhere; }
+.comentario-detalle { margin: 0; padding: 10px 14px; background: #fff7e0; border: 1px solid #f0d58a; border-radius: 10px; color: #6b4e00; font-weight: 600; }
+.bloque-oca h3 { margin: 0 0 8px; color: var(--verde-oscuro); font-size: 18px; }
+.tabla-productos { width: 100%; border-collapse: collapse; font-size: 15px; }
+.tabla-productos th, .tabla-productos td { padding: 6px 8px; border-bottom: 1px solid var(--borde); text-align: left; }
+.tabla-productos th { background: var(--verde-claro); color: var(--verde-oscuro); }
+.tabla-productos .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tabla-productos .codigo { color: var(--suave); font-variant-numeric: tabular-nums; }
+.tabla-productos tfoot td { font-weight: 700; border-bottom: none; }
+@media (max-width: 800px) {
+  .barra-buscar { padding: 12px 16px 0; }
+  .tabla-productos tr > :first-child { display: none; }
+  .tabla-productos { font-size: 14px; }
+  .tabla-productos th, .tabla-productos td { padding: 6px 4px; }
+}

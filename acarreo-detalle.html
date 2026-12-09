@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Acarreo detalle — Llegada de camiones</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body class="pantalla">
+  <header class="cabecera">
+    <div class="cabecera-izq">
+      <a class="volver" href="index.html">← Inicio</a>
+      <h1>Acarreo detalle</h1>
+    </div>
+    <div id="reloj" class="reloj"></div>
+  </header>
+  <div class="barra-buscar">
+    <input id="buscar" type="search" placeholder="Buscar por patente, OCA, producto u origen (ej. KEM)" autocomplete="off" />
+    <span class="nota">Toca un camión para ver sus OCA y productos.</span>
+  </div>
+  <main class="columnas acarreo-columnas">
+    <section class="recinto">
+      <h2>En ruta <span id="cnt-ruta" class="contador">0</span></h2>
+      <div id="ruta" class="grilla-recinto"></div>
+    </section>
+    <section class="recinto">
+      <h2>Parados en ruta <span id="cnt-parados" class="contador naranjo">0</span></h2>
+      <div id="parados" class="grilla-recinto"></div>
+    </section>
+    <section class="recinto">
+      <h2>Sin ubicación <span class="subtitulo">cargados del reporte de tránsito</span> <span id="cnt-sin" class="contador gris">0</span></h2>
+      <div id="sin-ubicacion" class="grilla-recinto"></div>
+    </section>
+  </main>
+
+  <dialog id="detalle" class="dialogo-carga">
+    <div class="dialogo-cabecera">
+      <h2 id="detalle-titulo"></h2>
+      <form method="dialog"><button class="boton-chico" aria-label="Cerrar">✕ Cerrar</button></form>
+    </div>
+    <div id="detalle-cuerpo"></div>
+  </dialog>
+
+  <script type="module" src="js/acarreo-detalle.js"></script>
+</body>
+</html>

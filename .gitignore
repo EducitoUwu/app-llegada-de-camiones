@@ -2,6 +2,7 @@
 # Planillas con datos personales (nombres, RUT): no subir
 *.xlsx
 *.xls
+*.xlsm
 *.csv
 
 # Clave local de Safe Card para servidor-local.py

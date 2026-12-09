@@ -2,6 +2,10 @@ import { CONFIG } from "./config.js";
 import { actualizarLlegada, agregarLlegada, eliminarLlegada, suscribirLlegadas, vigentes } from "./store.js";
 import { avisoDemo, boton, el, faltan, hora, listaAvisos, mensaje } from "./comun.js";
 import { proveedor, selectorUbicacion } from "./ubicacion.js";
+import { normalizarPatente } from "./recinto.js";
+import {
+  acarreoDePatente, duracion, esAcarreoRuta, estadoAcarreo, importarReporte, leerReporte, parar, reanudar, resumenCarga,
+} from "./acarreo.js";
 
 avisoDemo();
 
@@ -35,6 +39,9 @@ for (const n of CONFIG.palletsOpciones) {
 
 // ============================================================ Acarreo desde otra ciudad (ubicación → hora de llegada)
 const form = document.getElementById("form");
+const inPatente = document.getElementById("patente");
+const infoPatente = document.getElementById("info-patente");
+const inComentario = document.getElementById("comentario");
 const inUbicacion = document.getElementById("ubicacion");
 const inMinutos = document.getElementById("minutos");
 const btn = document.getElementById("enviar");
@@ -54,14 +61,22 @@ const ubic = selectorUbicacion({
 
 let editando = null; // aviso de acarreo que se está modificando, o null
 
+const nombreAcarreo = (l) => `acarreo ${l.patente ?? `que venía de ${l.origen}`}`;
+
 function empezarEdicion(l) {
   editando = l;
+  inPatente.value = l.patente ?? "";
+  mostrarInfoPatente();
+  inComentario.value = l.comentario ?? "";
   inUbicacion.value = "";
   inMinutos.value = "";
   ubic.limpiar();
-  txtEditando.textContent = `Modificando el acarreo que venía de ${l.origen}: pon su ubicación actual (o los minutos) y guarda.`;
+  txtEditando.textContent =
+    l.eta == null
+      ? `Poniendo la ubicación del ${nombreAcarreo(l)} (${l.carga?.origen || "del reporte"}): pon dónde viene (o los minutos) y guarda.`
+      : `Modificando el ${nombreAcarreo(l)}: pon su ubicación actual (o los minutos) y guarda.`;
   cajaEditando.hidden = false;
-  btn.textContent = "Recalcular y guardar cambios";
+  btn.textContent = l.eta == null ? "Calcular y guardar" : "Recalcular y guardar cambios";
   mensaje(msgRuta, "");
   form.scrollIntoView({ behavior: "smooth", block: "start" });
   inUbicacion.focus({ preventScroll: true });
@@ -73,17 +88,38 @@ function terminarEdicion() {
   btn.textContent = "Calcular y enviar";
 }
 
-document.getElementById("cancelar-edicion").addEventListener("click", () => {
-  terminarEdicion();
+function limpiarForm() {
   form.reset();
   ubic.limpiar();
+  infoPatente.textContent = "";
+}
+
+document.getElementById("cancelar-edicion").addEventListener("click", () => {
+  terminarEdicion();
+  limpiarForm();
   mensaje(msgRuta, "");
 });
+
+// Si la patente ya tiene un acarreo (por ejemplo, cargado del reporte), se completa ese mismo.
+function mostrarInfoPatente() {
+  const l = acarreoDePatente(datos, normalizarPatente(inPatente.value));
+  if (!l || l.id === editando?.id) return (infoPatente.textContent = "");
+  infoPatente.textContent = l.carga
+    ? `Del reporte de tránsito: ${l.carga.origen || "origen sin dato"} · ${resumenCarga(l.carga)}. Se guarda en ese mismo aviso.`
+    : "Esta patente ya tiene un aviso: se reemplaza por el nuevo.";
+}
+inPatente.addEventListener("input", mostrarInfoPatente);
 
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   const texto = inUbicacion.value.trim();
   const manual = parseInt(inMinutos.value, 10);
+  const patente = normalizarPatente(inPatente.value) || null;
+  if (patente && !/^[A-Z0-9]{4,8}$/.test(patente)) {
+    mensaje(msgRuta, "Patente inválida (4 a 8 letras y números, ej. WCTT78).", "error");
+    inPatente.focus();
+    return;
+  }
   if (!texto && !(manual > 0)) {
     mensaje(msgRuta, "Pon la ubicación actual del camión o los minutos estimados.", "error");
     inUbicacion.focus();
@@ -109,16 +145,18 @@ form.addEventListener("submit", async (e) => {
     }
     const origen = ubic.punto?.etiqueta ?? (texto || "Minutos ingresados a mano");
     const eta = Date.now() + minutos * 60_000;
-    const aviso = { origen, eta, minutos, km: km ?? null };
-    if (editando) await actualizarLlegada(editando.id, aviso);
+    const comentario = inComentario.value.trim();
+    const aviso = { patente, origen, eta, minutos, km: km ?? null, comentario, parado: null };
+    // Un camión, un aviso: si la patente ya tenía uno (ej. cargado del reporte), se completa ese.
+    const anterior = editando ?? acarreoDePatente(datos, patente);
+    if (anterior) await actualizarLlegada(anterior.id, aviso);
     else await agregarLlegada({ tipo: "recepcion", ...aviso });
     mensaje(
       msgRuta,
-      `Acarreo ${editando ? "modificado" : "enviado"}: se recepciona aprox. a las ${hora(eta)} (${duracion(minutos)}${km ? `, ${Math.round(km)} km` : ""}).`
+      `Acarreo${patente ? ` ${patente}` : ""} ${anterior ? "guardado" : "enviado"}: se recepciona aprox. a las ${hora(eta)} (${duracion(minutos)}${km ? `, ${Math.round(km)} km` : ""}).`
     );
     terminarEdicion();
-    form.reset();
-    ubic.limpiar();
+    limpiarForm();
   } catch (err) {
     console.error(err);
     mensaje(msgRuta, `Error al guardar: ${err.message}`, "error");
@@ -126,11 +164,6 @@ form.addEventListener("submit", async (e) => {
     btn.disabled = false;
   }
 });
-
-/** "45 min" o "6 h 30 min". */
-function duracion(min) {
-  return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")} min`;
-}
 
 // ============================================================ Avisos enviados (modificar / eliminar)
 /** Al modificar, se elige la nueva cantidad de pallets. */
@@ -162,16 +195,53 @@ function editorRecepcion(l, cerrar) {
   return caja;
 }
 
+function detalleAcarreo(l) {
+  const partes = [];
+  const estado = estadoAcarreo(l);
+  if (estado === "sin-ubicacion") {
+    partes.push(`Sin ubicación · del reporte: ${l.carga?.origen || "origen sin dato"}`, resumenCarga(l.carga));
+  } else {
+    partes.push(`${l.origen}${l.km ? ` · ${Math.round(l.km)} km` : ""}`);
+    if (estado === "parado") partes.push(`⏸ Parado en ruta desde las ${hora(l.parado.desde)} (le faltaban ${duracion(l.parado.restanteMin)})`);
+    else partes.push(`En ruta · llega ${hora(l.eta)} (${faltan(l.eta)})`);
+    if (l.carga) partes.push(resumenCarga(l.carga));
+  }
+  if (l.comentario) partes.push(`💬 ${l.comentario}`);
+  return partes.join(" · ");
+}
+
+/** Botón "Parado en ruta" / "Reanudar" para los acarreos que tienen hora estimada. */
+function botonParado(l) {
+  if (!esAcarreoRuta(l) || l.eta == null) return [];
+  const b = boton(l.parado ? "▶ Reanudar" : "⏸ Parado en ruta", l.parado ? "boton-chico primario" : "boton-chico");
+  b.addEventListener("click", async () => {
+    b.disabled = true;
+    try {
+      await (l.parado ? reanudar(l) : parar(l));
+      const n = `El ${nombreAcarreo(l)}`;
+      mensaje(msgRuta, l.parado ? `${n} sigue en ruta.` : `${n} quedó parado en ruta: su contador se detuvo.`);
+    } catch (err) {
+      console.error(err);
+      alert(`No se pudo cambiar el estado: ${err.message}`);
+      b.disabled = false;
+    }
+  });
+  return [b];
+}
+
 const avisos = listaAvisos(lista, {
   vacio: "Ningún aviso enviado todavía.",
-  titulo: (l) => (l.pallets ? `${l.pallets} pallets · Centro Logístico` : "Acarreo en ruta"),
-  detalle: (l) =>
+  titulo: (l) =>
     l.pallets
-      ? `Enviado ${hora(l.eta - CONFIG.minutosCL * 60_000)} · llega ${hora(l.eta)} (${faltan(l.eta)})`
-      : `${l.origen}${l.km ? ` · ${Math.round(l.km)} km` : ""} · llega ${hora(l.eta)} (${faltan(l.eta)})`,
+      ? `${l.pallets} pallets · Centro Logístico`
+      : `Acarreo ${l.patente ?? "en ruta"}${l.parado ? " · Parado en ruta" : ""}`,
+  detalle: (l) =>
+    l.pallets ? `Enviado ${hora(l.eta - CONFIG.minutosCL * 60_000)} · llega ${hora(l.eta)} (${faltan(l.eta)})` : detalleAcarreo(l),
   editor: editorRecepcion,
   // Los acarreos en ruta se modifican en el formulario de arriba; los de pallets, en la fila.
   onModificar: (l) => (l.pallets ? false : empezarEdicion(l)),
+  textoModificar: (l) => (esAcarreoRuta(l) && l.eta == null ? "Poner ubicación" : "Modificar"),
+  acciones: botonParado,
   onEliminar: async (l) => {
     await eliminarLlegada(l.id);
     if (editando?.id === l.id) terminarEdicion();
@@ -179,8 +249,98 @@ const avisos = listaAvisos(lista, {
   },
 });
 
+// ============================================================ Reporte diario de tránsito (Excel)
+const inReporte = document.getElementById("reporte");
+const vistaReporte = document.getElementById("reporte-vista");
+const listaReporte = document.getElementById("reporte-lista");
+const btnCrear = document.getElementById("reporte-crear");
+const msgReporte = document.getElementById("mensaje-reporte");
+let reporte = null; // camiones leídos del Excel, a la espera de confirmar
+
+function cerrarReporte() {
+  reporte = null;
+  vistaReporte.hidden = true;
+  inReporte.value = "";
+}
+
+inReporte.addEventListener("change", async () => {
+  const archivo = inReporte.files[0];
+  if (!archivo) return;
+  mensaje(msgReporte, "Leyendo el reporte…", "info");
+  vistaReporte.hidden = true;
+  try {
+    const r = await leerReporte(archivo);
+    if (!r.camiones.length) throw new Error("El reporte no tiene camiones con patente.");
+    reporte = r.camiones;
+    listaReporte.replaceChildren(
+      ...r.camiones.map(({ patente, carga }) => {
+        const li = el("li", "aviso");
+        const info = el("div", "info");
+        const ya = acarreoDePatente(datos, patente);
+        info.append(
+          el("strong", null, `${patente}${ya ? " · ya cargado" : ""}`),
+          el("span", "detalle", `${carga.origen || "Origen sin dato"} · ${carga.empresa || "Empresa sin dato"} · ${resumenCarga(carga)}`)
+        );
+        li.append(info);
+        return li;
+      })
+    );
+    const yaCargados = r.camiones.filter((c) => acarreoDePatente(datos, c.patente)).length;
+    btnCrear.textContent = `Crear ${r.camiones.length - yaCargados} acarreo${r.camiones.length - yaCargados === 1 ? "" : "s"}${yaCargados ? ` y actualizar ${yaCargados}` : ""}`;
+    vistaReporte.hidden = false;
+    mensaje(
+      msgReporte,
+      `${r.camiones.length} camiones en el reporte${r.omitidas ? ` (${r.omitidas} filas sin patente no se cargan, ej. NORMALIZACIÓN)` : ""}. Revisa y confirma.`,
+      "info"
+    );
+  } catch (err) {
+    console.error(err);
+    cerrarReporte();
+    mensaje(msgReporte, `No se pudo leer el reporte: ${err.message}`, "error");
+  }
+});
+
+document.getElementById("reporte-cancelar").addEventListener("click", () => {
+  cerrarReporte();
+  mensaje(msgReporte, "");
+});
+
+btnCrear.addEventListener("click", async () => {
+  if (!reporte) return;
+  btnCrear.disabled = true;
+  try {
+    const { nuevos, actualizados } = await importarReporte(reporte, datos);
+    cerrarReporte();
+    mensaje(
+      msgReporte,
+      `Listo: ${nuevos} acarreo${nuevos === 1 ? "" : "s"} creado${nuevos === 1 ? "" : "s"}${actualizados ? ` y ${actualizados} actualizado${actualizados === 1 ? "" : "s"}` : ""}. Ahora pon la ubicación de cada uno en «Avisos enviados».`
+    );
+  } catch (err) {
+    console.error(err);
+    mensaje(msgReporte, `Error al guardar: ${err.message}`, "error");
+  } finally {
+    btnCrear.disabled = false;
+  }
+});
+
+// Desplegable de patentes con los acarreos vigentes.
+const datalistPatentes = document.getElementById("lista-patentes");
+function actualizarPatentes(lista) {
+  datalistPatentes.replaceChildren(
+    ...lista.filter((l) => l.patente).map((l) => {
+      const o = el("option", null, l.carga?.origen ?? l.origen ?? "");
+      o.value = l.patente;
+      return o;
+    })
+  );
+}
+
 let datos = [];
-const render = () => avisos.actualizar(vigentes(datos).filter((l) => l.tipo === "recepcion"));
+const render = () => {
+  const rcp = vigentes(datos).filter((l) => l.tipo === "recepcion");
+  avisos.actualizar(rcp);
+  actualizarPatentes(rcp.filter(esAcarreoRuta));
+};
 suscribirLlegadas((d) => {
   datos = d;
   render();

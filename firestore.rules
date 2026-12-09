@@ -2,13 +2,21 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     match /llegadas/{id} {
+      // Acarreo cargado del reporte de tránsito: puede no tener hora estimada todavía (eta null).
+      function etaValida(d) {
+        return (d.eta is timestamp
+            && d.eta < request.time + duration.value(12, 'h')
+            && d.expiraEn > d.eta)
+          || (d.tipo == 'recepcion' && d.eta == null);
+      }
+
       function valida(d) {
-        return d.keys().size() <= 10
+        return d.keys().size() <= 16
           && d.tipo in ['recarga', 'recepcion']
-          && d.eta is timestamp
-          && d.eta < request.time + duration.value(12, 'h')
           && d.expiraEn is timestamp
-          && d.expiraEn > d.eta;
+          && d.expiraEn < request.time + duration.value(8, 'd')
+          && etaValida(d)
+          && (!('comentario' in d) || (d.comentario is string && d.comentario.size() <= 500));
       }
 
       allow read: if true;

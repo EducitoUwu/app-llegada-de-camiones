@@ -47,6 +47,12 @@ export const CONFIG = {
   // Botones rápidos de pallets en la pantalla del CL.
   palletsOpciones: [10, 28],
 
+  // Acarreo: horas que un camión cargado del reporte de tránsito espera su ubicación antes de desaparecer
+  // (volver a subir el reporte del día lo renueva).
+  horasAcarreoSinUbicacion: 72,
+  // Acarreo: horas que un camión "parado en ruta" sigue en pantalla si nadie lo reanuda.
+  horasParado: 24,
+
   // ---------- Safe Card (barreras del CD) ----------
   // Dirección de la función de Netlify que consulta Safe Card (la clave va en Netlify, no aquí).
   // null = no mostrar "En el recinto".

@@ -1,11 +1,12 @@
 # Llegada de camiones — Piloto CD Coquimbo
 
-Página web con 3 pantallas para saber qué camiones vienen al Centro de Distribución (CD):
+Página web con varias pantallas para saber qué camiones vienen al Centro de Distribución (CD):
 
 | Pantalla | Quién la usa | Qué hace |
 |---|---|---|
 | `distribucion.html` | Distribución | Ingresa N° de camión + ubicación actual → calcula hora estimada de llegada con OpenRouteService o Google Routes (o minutos a mano) |
-| `cl.html` | Acarreo | Centro Logístico: toca la cantidad de pallets (10 o 28) → llega en 5 min fijos. Desde otra ciudad (ej. Santiago): ubicación o minutos → hora de recepción en el CD |
+| `cl.html` | Acarreo | Centro Logístico: toca la cantidad de pallets (10 o 28) → llega en 5 min fijos. Desde otra ciudad (ej. Santiago): patente, ubicación o minutos y comentarios → hora de recepción en el CD. Se puede subir el Excel del reporte diario de tránsito y marcar un camión como «Parado en ruta» |
+| `acarreo-detalle.html` | Acarreo / CD | Como la pantalla del CD pero solo con acarreo (en ruta, parados, sin ubicación). Al tocar un camión se ven sus OCA y productos |
 | `cd.html` | Centro de Distribución | Pantalla solo de visualización (ideal en un TV). Se actualiza sola y cada camión desaparece 10 min después de su hora estimada |
 
 Es HTML + JavaScript puro (sin instalar nada, sin build). Los datos se comparten en tiempo real con **Firebase Firestore** (plan gratuito).
@@ -97,3 +98,16 @@ a estacionarse por el día, así que no se cuenta como recargue hasta que sale (
 En Windows: doble clic en `probar-local.bat`. Necesita Python 3.
 Para ver las barreras reales, crea `.env.local` (no se sube a GitHub) con `SAFECARD_API_KEY=sk_ext_...`;
 sin ese archivo las barreras se simulan. Al editar un archivo basta con recargar la página.
+
+## Acarreo: reporte de tránsito y parado en ruta
+
+- **Reporte diario de tránsito** (Excel, hoja `MB5T`): en Acarreo → «Cargar el reporte diario de tránsito». Se agrupa por patente
+  (un camión puede traer varias OCA) y se crea un acarreo **sin ubicación** por camión con sus productos. Las filas sin patente
+  (ej. `NORMALIZACIÓN`) se omiten. Luego se toca «Poner ubicación» en cada uno. Si se vuelve a subir el reporte, los camiones
+  que ya estaban solo se actualizan. Un acarreo sin ubicación desaparece solo a las `horasAcarreoSinUbicacion` (72 h).
+  El Excel se lee en el navegador: no se sube a ningún lado, solo se guardan patente, OCA y productos en Firestore.
+- **Parado en ruta**: detiene la cuenta regresiva (guarda cuánto le faltaba). «Reanudar» sigue desde ahí. Un camión parado
+  sigue en pantalla hasta `horasParado` (24 h).
+- Los acarreos sin ubicación no aparecen en la pantalla del CD; se ven en **Acarreo detalle**.
+- Importante: la carga del reporte necesita las reglas nuevas de [`firestore.rules`](firestore.rules) publicadas en Firebase
+  (Firestore → Reglas → pegar y Publicar).

@@ -23,10 +23,32 @@
 
     <h2>Desde otra ciudad</h2>
     <p class="sub">Camión de acarreo en ruta (por ejemplo, desde Santiago): pon dónde viene y se calcula a qué hora se recepciona en el CD.</p>
+
+    <div class="tarjeta-form reporte">
+      <div class="campo">
+        <label for="reporte">Cargar el reporte diario de tránsito <span class="opcional">(Excel)</span></label>
+        <input id="reporte" type="file" accept=".xlsx,.xls,.xlsm" />
+        <p class="nota">Se crea un acarreo por cada camión del reporte, con sus OCA y productos. Después, en «Avisos enviados», toca «Poner ubicación» en cada uno.</p>
+      </div>
+      <div id="reporte-vista" hidden>
+        <ul id="reporte-lista" class="lista lista-reporte"></ul>
+        <div class="acciones-reporte">
+          <button id="reporte-crear" type="button" class="boton-principal">Crear acarreos</button>
+          <button id="reporte-cancelar" type="button" class="boton-secundario">Cancelar</button>
+        </div>
+      </div>
+      <p id="mensaje-reporte" class="mensaje" role="status"></p>
+    </div>
     <form id="form" class="tarjeta-form" autocomplete="off">
       <div id="editando" class="editando-aviso" hidden>
         <span id="editando-texto"></span>
         <button id="cancelar-edicion" type="button" class="boton-chico">Cancelar</button>
+      </div>
+      <div class="campo">
+        <label for="patente">Patente del camión <span class="opcional">(opcional)</span></label>
+        <input id="patente" class="mayus" maxlength="10" placeholder="Ej: WCTT78" list="lista-patentes" />
+        <datalist id="lista-patentes"></datalist>
+        <p id="info-patente" class="nota"></p>
       </div>
       <div class="campo">
         <label for="ubicacion">Ubicación actual</label>
@@ -38,6 +60,10 @@
         <p class="nota">Pega la ubicación tal como sale en el GPS (o una dirección, una ciudad o un link de Google Maps) y presiona Buscar. También puedes tocar el mapa o arrastrar el marcador.</p>
       </div>
       <div class="campo">
+        <label for="comentario">Comentarios <span class="opcional">(opcional)</span></label>
+        <textarea id="comentario" rows="2" maxlength="500" placeholder="Ej: trae producto faltante de Kem Extreme"></textarea>
+      </div>
+      <div class="campo">
         <label for="minutos">Minutos estimados de llegada <span class="opcional">(opcional)</span></label>
         <input id="minutos" type="number" min="1" max="700" placeholder="Ej: 420" />
         <p id="nota-manual" class="nota">Úsalo si no se puede poner la ubicación: con minutos no hace falta ubicación.</p>
@@ -46,7 +72,7 @@
       <p id="mensaje-ruta" class="mensaje" role="status"></p>
     </form>
 
-    <h2>Avisos enviados</h2>
+    <h2>Avisos enviados <a class="enlace-detalle" href="acarreo-detalle.html">Ver detalle de carga →</a></h2>
     <ul id="lista" class="lista"></ul>
   </main>
   <script type="module" src="js/cl.js"></script>

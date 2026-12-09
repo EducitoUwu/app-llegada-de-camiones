@@ -1,5 +1,8 @@
 // Capa de datos: Firebase Firestore si está configurado, si no, modo demo con localStorage.
 // Cada registro: { id, tipo: "recarga"|"recepcion", camion?, origen?, pallets?, eta (ms), expiraEn (ms) }
+// Acarreo en ruta (tipo "recepcion" sin pallets) además puede tener: patente, comentario,
+// parado: { desde (ms), restanteMin } si está parado en ruta, y carga: { ocas: [...] } si vino del reporte de tránsito.
+// Un acarreo cargado del reporte sin ubicación todavía tiene eta = null.
 import { CONFIG } from "./config.js";
 
 export const modoDemo = !CONFIG.firebase;
@@ -12,9 +15,9 @@ function backend() {
   return backendPromise;
 }
 
-/** Guarda una llegada. `datos.eta` en milisegundos. */
+/** Guarda una llegada. `datos.eta` en milisegundos (o null, con `datos.expiraEn` puesto). */
 export async function agregarLlegada(datos) {
-  const expiraEn = datos.eta + CONFIG.minutosGracia * 60_000;
+  const expiraEn = datos.expiraEn ?? datos.eta + CONFIG.minutosGracia * 60_000;
   const b = await backend();
   await b.agregar({ ...datos, expiraEn });
 }
@@ -47,7 +50,9 @@ export function suscribirLlegadas(cb) {
 
 /** Filtra las vencidas y ordena por hora estimada. */
 export function vigentes(lista, ahora = Date.now()) {
-  return lista.filter((l) => l.expiraEn > ahora).sort((a, b) => a.eta - b.eta);
+  // Los que aún no tienen hora estimada (eta null) van al final.
+  const orden = (l) => l.eta ?? Number.MAX_SAFE_INTEGER;
+  return lista.filter((l) => l.expiraEn > ahora).sort((a, b) => orden(a) - orden(b));
 }
 
 // ---------------------------------------------------------------- Firebase
@@ -69,7 +74,7 @@ async function firebaseBackend() {
     async agregar(d) {
       await fs.addDoc(col, {
         ...d,
-        eta: fs.Timestamp.fromMillis(d.eta),
+        eta: d.eta == null ? null : fs.Timestamp.fromMillis(d.eta),
         expiraEn: fs.Timestamp.fromMillis(d.expiraEn),
         creadoEn: fs.serverTimestamp(),
       });
@@ -92,7 +97,13 @@ async function firebaseBackend() {
           cb(
             snap.docs.map((doc) => {
               const x = doc.data();
-              return { ...x, id: doc.id, eta: x.eta.toMillis(), expiraEn: x.expiraEn.toMillis() };
+              return {
+                ...x,
+                id: doc.id,
+                eta: x.eta?.toMillis() ?? null,
+                expiraEn: x.expiraEn.toMillis(),
+                creadoEn: x.creadoEn?.toMillis?.() ?? Date.now(), // null mientras el servidor no lo confirma
+              };
             })
           ),
         (err) => console.error("Error leyendo Firestore:", err)
@@ -124,7 +135,7 @@ function demoBackend() {
 
   return {
     async agregar(d) {
-      guardar([...vigentes(leer()), { ...d, id: crypto.randomUUID() }]);
+      guardar([...vigentes(leer()), { ...d, id: crypto.randomUUID(), creadoEn: Date.now() }]);
     },
     async actualizar(id, c) {
       guardar(leer().map((l) => (l.id === id ? { ...l, ...c } : l)));
