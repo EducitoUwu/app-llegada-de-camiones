@@ -108,6 +108,11 @@ sin ese archivo las barreras se simulan. Al editar un archivo basta con recargar
   El Excel se lee en el navegador: no se sube a ningún lado, solo se guardan patente, OCA y productos en Firestore.
 - **Parado en ruta**: detiene la cuenta regresiva (guarda cuánto le faltaba). «Reanudar» sigue desde ahí. Un camión parado
   sigue en pantalla hasta `horasParado` (24 h).
+- En la lista de Acarreo cada aviso tiene un menú **Acciones ▾**: poner o cambiar ubicación, comentario (sin tener que volver
+  a poner la ubicación), parado en ruta / reanudar, ver carga y eliminar.
 - Los acarreos sin ubicación no aparecen en la pantalla del CD; se ven en **Acarreo detalle**.
-- Importante: la carga del reporte necesita las reglas nuevas de [`firestore.rules`](firestore.rules) publicadas en Firebase
+- Pantalla del CD: la **✕** de cada camión de "En el CD" / "Estacionados" lo quita de la pantalla (por ejemplo, si salió y la
+  barrera no registró la salida). Se guarda en la colección `ocultos` y se ve en todas las pantallas; si el camión vuelve a
+  entrar, aparece de nuevo. (Opcional: política TTL para `ocultos`, campo `expiraEn`.)
+- Importante: la carga del reporte y la ✕ del CD necesitan las reglas nuevas de [`firestore.rules`](firestore.rules) publicadas en Firebase
   (Firestore → Reglas → pegar y Publicar).

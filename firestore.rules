@@ -33,6 +33,16 @@ service cloud.firestore {
       allow delete: if true;
     }
 
+    // Camiones quitados de la pantalla del CD con la ✕ (id "PATENTE@entrada"). Se borran solos con TTL ("expiraEn").
+    match /ocultos/{clave} {
+      allow read: if true;
+      allow create, update: if clave.matches('[A-Z0-9]{4,8}@[0-9]{10,15}')
+        && request.resource.data.keys().hasOnly(['expiraEn'])
+        && request.resource.data.expiraEn is timestamp
+        && request.resource.data.expiraEn < request.time + duration.value(8, 'd');
+      allow delete: if true;
+    }
+
     // Flota: N° de camión (id del documento, ej. "E-84") ↔ patente.
     match /flota/{numero} {
       allow read: if true;

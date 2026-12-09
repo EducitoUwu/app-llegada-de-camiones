@@ -1,5 +1,5 @@
 import { CONFIG } from "./config.js";
-import { suscribirFlota, suscribirLlegadas, vigentes } from "./store.js";
+import { ocultarEstadia, suscribirFlota, suscribirLlegadas, suscribirOcultos, vigentes } from "./store.js";
 import { calcularRecinto, esEstacionado, leerEventos } from "./recinto.js";
 import { avisoDemo, el, faltan, hora } from "./comun.js";
 import { duracion as duracionMin } from "./acarreo.js";
@@ -23,6 +23,12 @@ let datos = [];
 let flota = [];
 let eventos = null; // null = Safe Card aún no responde
 let errorSafecard = null;
+// Estadías quitadas con la ✕ ("PATENTE@entrada"): las de Firebase (todas las pantallas) y las quitadas aquí,
+// que se ocultan al tiro aunque Firebase aún no responda.
+let ocultos = new Set();
+const quitadasAqui = new Set();
+const claveEstadia = (c) => `${c.placa}@${c.entrada}`;
+const oculta = (c) => ocultos.has(claveEstadia(c)) || quitadasAqui.has(claveEstadia(c));
 
 // Estadías ("patente@entrada") que se sabe que terminaron aunque no haya salida registrada.
 const CLAVE_SALIDOS = "ccu-cd-salidos-sin-registro";
@@ -105,8 +111,30 @@ function tarjetaRecinto(c, ahora) {
   const der = el("div", "tiempo");
   const estadoTxt = estacionado ? "Estacionado" : demorado ? "Demorado" : lento ? `Más de ${CONFIG.minutosAmarillo} min` : "En recarga";
   der.append(el("div", "faltan", duracion(ahora - c.entrada)), el("div", "detalle", estadoTxt));
-  t.append(izq, der);
+  t.append(izq, der, botonQuitar(c));
   return t;
+}
+
+/** ✕ para quitar de la pantalla un camión que ya salió (la barrera no registró su salida). */
+function botonQuitar(c) {
+  const b = el("button", "quitar", "✕");
+  b.type = "button";
+  b.title = "Quitar de la pantalla";
+  b.setAttribute("aria-label", `Quitar ${c.numero ?? c.placa} de la pantalla`);
+  b.addEventListener("click", async () => {
+    const nombre = c.numero ? `${c.numero} (${c.placa})` : c.placa;
+    if (!confirm(`¿Quitar ${nombre} de la pantalla?\n\nÚsalo cuando el camión ya no está en el CD (salió y no se registró la salida). Si vuelve a entrar, aparece de nuevo.`)) return;
+    const clave = claveEstadia(c);
+    quitadasAqui.add(clave);
+    render();
+    try {
+      await ocultarEstadia(clave, c.entrada + CONFIG.horasMaxRecinto * 3_600_000);
+    } catch (err) {
+      console.error(err);
+      alert(`Se quitó solo de esta pantalla: no se pudo guardar (${err.message}).`);
+    }
+  });
+  return b;
 }
 
 function render() {
@@ -133,7 +161,9 @@ function render() {
     const porPatente = new Map(flota.map((c) => [c.patente, c.numero]));
     const porNumero = new Map(flota.map((c) => [c.numero, c.patente]));
     const adentro = eventos ? calcularRecinto(eventos, ahora).adentro : [];
-    const enRecinto = adentro.map((a) => ({ ...a, numero: porPatente.get(a.placa) ?? null }));
+    const enRecinto = adentro
+      .filter((a) => !oculta(a))
+      .map((a) => ({ ...a, numero: porPatente.get(a.placa) ?? null }));
 
     // Un aviso de recarga "llegó" si su camión entró después de que se envió el aviso (5 min de margen).
     rec = rec.filter((l) => {
@@ -201,8 +231,14 @@ suscribirFlota((f) => {
   flota = f;
   render();
 });
+suscribirOcultos((o) => {
+  ocultos = o;
+  render();
+});
 if (CONFIG.recintoUrl) {
   actualizarRecinto();
   setInterval(actualizarRecinto, CONFIG.segundosRecinto * 1000);
 }
-setInterval(render, 1000);
+// El reloj cada segundo; las tarjetas cada 10 s (así no se pierde un toque en la ✕ mientras se redibujan).
+setInterval(() => (reloj.textContent = new Date().toLocaleTimeString("es-CL")), 1000);
+setInterval(render, 10_000);

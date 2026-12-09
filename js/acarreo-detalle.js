@@ -147,10 +147,16 @@ function renderDetalle() {
 }
 
 inBuscar.addEventListener("input", render);
+// acarreo-detalle.html#<id> abre directamente ese camión (desde «Ver carga» en Acarreo).
+let pendienteHash = decodeURIComponent(location.hash.slice(1)) || null;
 suscribirLlegadas((d) => {
   datos = d;
   render();
-  if (abierto) renderDetalle();
+  if (pendienteHash && datos.some((l) => l.id === pendienteHash)) {
+    abrir(pendienteHash);
+    pendienteHash = null;
+    history.replaceState(null, "", location.pathname);
+  } else if (abierto) renderDetalle();
 });
 // Las tarjetas se redibujan cada 15 s (no cada segundo, para no perder un toque mientras se redibujan).
 const tic = () => (reloj.textContent = new Date().toLocaleTimeString("es-CL"));

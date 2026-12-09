@@ -217,3 +217,59 @@ export async function eliminarCamion(numero) {
   const { fs, db } = await firestore();
   await fs.deleteDoc(fs.doc(db, "flota", numero));
 }
+
+// ================================================================ Camiones quitados de la pantalla del CD
+// Estadías ("PATENTE@entrada") que alguien quitó con la ✕ (ya salió pero la barrera no registró la salida).
+// Documento: { expiraEn }. Se comparten entre todas las pantallas.
+const KEY_OCULTOS = "ccu-ocultos-demo";
+const oyentesOcultos = new Set();
+const leerOcultosDemo = () => {
+  try {
+    return JSON.parse(localStorage.getItem(KEY_OCULTOS)) ?? {};
+  } catch {
+    return {};
+  }
+};
+const clavesVigentes = (obj, ahora = Date.now()) => new Set(Object.keys(obj).filter((k) => obj[k] > ahora));
+
+/** Llama a `cb(Set de claves)` cada vez que cambian los camiones quitados. Devuelve función para cancelar. */
+export function suscribirOcultos(cb) {
+  if (modoDemo) {
+    const f = (e) => e.key === KEY_OCULTOS && cb(clavesVigentes(leerOcultosDemo()));
+    window.addEventListener("storage", f);
+    oyentesOcultos.add(cb);
+    cb(clavesVigentes(leerOcultosDemo()));
+    return () => {
+      window.removeEventListener("storage", f);
+      oyentesOcultos.delete(cb);
+    };
+  }
+  let cancelar = () => {};
+  let cancelado = false;
+  firestore().then(({ fs, db }) => {
+    if (cancelado) return;
+    const q = fs.query(fs.collection(db, "ocultos"), fs.where("expiraEn", ">", fs.Timestamp.now()));
+    cancelar = fs.onSnapshot(
+      q,
+      (snap) => cb(new Set(snap.docs.map((d) => d.id))),
+      (err) => console.error("Error leyendo camiones quitados:", err)
+    );
+  });
+  return () => {
+    cancelado = true;
+    cancelar();
+  };
+}
+
+/** Quita una estadía de la pantalla del CD hasta `expiraEn` (ms). */
+export async function ocultarEstadia(clave, expiraEn) {
+  if (modoDemo) {
+    const obj = { ...leerOcultosDemo(), [clave]: expiraEn };
+    for (const k of Object.keys(obj)) if (obj[k] <= Date.now()) delete obj[k];
+    localStorage.setItem(KEY_OCULTOS, JSON.stringify(obj));
+    oyentesOcultos.forEach((cb) => cb(clavesVigentes(obj)));
+    return;
+  }
+  const { fs, db } = await firestore();
+  await fs.setDoc(fs.doc(db, "ocultos", clave), { expiraEn: fs.Timestamp.fromMillis(expiraEn) });
+}

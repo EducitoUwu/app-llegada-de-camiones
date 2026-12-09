@@ -81,8 +81,9 @@ def safecard(clave):
 def simulados():
     """Barreras de mentira: recargues de las últimas 12 h, uno recargando y uno estacionado."""
     rnd = random.Random(int(time.time() // 3600))
-    ahora = int(time.time() * 1000)
     M = 60_000
+    # Redondeado a 10 min: las horas de entrada no cambian entre consultas (así la ✕ del CD se puede probar).
+    ahora = int(time.time() // 600 * 600 * 1000)
     ev = []
     placas = ["JLJH60", "JTYC67", "KGBR55", "RRWP46", "JWZY79", "LDBF40", "VGRJ95", "RJPK19", "KTCP84", "JTYC69"]
     for p in placas:

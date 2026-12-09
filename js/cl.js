@@ -74,9 +74,9 @@ function empezarEdicion(l) {
   txtEditando.textContent =
     l.eta == null
       ? `Poniendo la ubicación del ${nombreAcarreo(l)} (${l.carga?.origen || "del reporte"}): pon dónde viene (o los minutos) y guarda.`
-      : `Modificando el ${nombreAcarreo(l)}: pon su ubicación actual (o los minutos) y guarda.`;
+      : `Modificando el ${nombreAcarreo(l)}: pon su ubicación actual (o los minutos) para recalcular la hora. Si la dejas vacía, se mantiene la hora estimada.`;
   cajaEditando.hidden = false;
-  btn.textContent = l.eta == null ? "Calcular y guardar" : "Recalcular y guardar cambios";
+  btn.textContent = l.eta == null ? "Calcular y guardar" : "Guardar cambios";
   mensaje(msgRuta, "");
   form.scrollIntoView({ behavior: "smooth", block: "start" });
   inUbicacion.focus({ preventScroll: true });
@@ -121,6 +121,8 @@ form.addEventListener("submit", async (e) => {
     return;
   }
   if (!texto && !(manual > 0)) {
+    // Al modificar un acarreo que ya tiene hora, se puede cambiar solo la patente o el comentario.
+    if (editando && editando.eta != null) return guardarSinRuta(patente);
     mensaje(msgRuta, "Pon la ubicación actual del camión o los minutos estimados.", "error");
     inUbicacion.focus();
     return;
@@ -164,6 +166,22 @@ form.addEventListener("submit", async (e) => {
     btn.disabled = false;
   }
 });
+
+/** Guarda patente y comentario de un acarreo sin recalcular la hora estimada. */
+async function guardarSinRuta(patente) {
+  btn.disabled = true;
+  try {
+    await actualizarLlegada(editando.id, { patente, comentario: inComentario.value.trim() });
+    mensaje(msgRuta, `Cambios guardados en el ${nombreAcarreo({ ...editando, patente })} (la hora estimada no cambia).`);
+    terminarEdicion();
+    limpiarForm();
+  } catch (err) {
+    console.error(err);
+    mensaje(msgRuta, `Error al guardar: ${err.message}`, "error");
+  } finally {
+    btn.disabled = false;
+  }
+}
 
 // ============================================================ Avisos enviados (modificar / eliminar)
 /** Al modificar, se elige la nueva cantidad de pallets. */
@@ -210,23 +228,66 @@ function detalleAcarreo(l) {
   return partes.join(" · ");
 }
 
-/** Botón "Parado en ruta" / "Reanudar" para los acarreos que tienen hora estimada. */
-function botonParado(l) {
-  if (!esAcarreoRuta(l) || l.eta == null) return [];
-  const b = boton(l.parado ? "▶ Reanudar" : "⏸ Parado en ruta", l.parado ? "boton-chico primario" : "boton-chico");
-  b.addEventListener("click", async () => {
-    b.disabled = true;
+/** Opciones del menú de un acarreo en ruta: parado / reanudar, comentario y ver carga. */
+function accionesAcarreo(l, abrirEditor) {
+  if (!esAcarreoRuta(l)) return [];
+  const botones = [];
+  if (l.eta != null) {
+    const b = boton(l.parado ? "▶ Reanudar (sigue en ruta)" : "⏸ Parado en ruta");
+    b.addEventListener("click", async () => {
+      try {
+        await (l.parado ? reanudar(l) : parar(l));
+        const n = `El ${nombreAcarreo(l)}`;
+        mensaje(msgRuta, l.parado ? `${n} sigue en ruta.` : `${n} quedó parado en ruta: su contador se detuvo.`);
+      } catch (err) {
+        console.error(err);
+        alert(`No se pudo cambiar el estado: ${err.message}`);
+      }
+    });
+    botones.push(b);
+  }
+  const bCom = boton(l.comentario ? "💬 Cambiar comentario" : "💬 Agregar comentario");
+  bCom.addEventListener("click", () => abrirEditor(editorComentario));
+  botones.push(bCom);
+  if (l.carga) {
+    const bCarga = boton("📦 Ver carga (OCA y productos)");
+    bCarga.addEventListener("click", () => (location.href = `acarreo-detalle.html#${encodeURIComponent(l.id)}`));
+    botones.push(bCarga);
+  }
+  return botones;
+}
+
+/** Solo el comentario, sin tocar la ubicación ni la hora estimada. */
+function editorComentario(l, cerrar) {
+  const caja = el("div", "editor");
+  const label = el("label", null, `Comentario de ${nombreAcarreo(l)}`);
+  const txt = el("textarea");
+  txt.rows = 2;
+  txt.maxLength = 500;
+  txt.value = l.comentario ?? "";
+  txt.placeholder = "Ej: trae producto faltante de Kem Extreme";
+  label.append(txt);
+  const acciones = el("div", "acciones");
+  const bGuardar = boton("Guardar comentario", "boton-chico primario");
+  const bCancelar = boton("Cancelar");
+  bGuardar.addEventListener("click", async () => {
+    bGuardar.disabled = true;
     try {
-      await (l.parado ? reanudar(l) : parar(l));
-      const n = `El ${nombreAcarreo(l)}`;
-      mensaje(msgRuta, l.parado ? `${n} sigue en ruta.` : `${n} quedó parado en ruta: su contador se detuvo.`);
+      const comentario = txt.value.trim();
+      await actualizarLlegada(l.id, { comentario });
+      mensaje(msgRuta, comentario ? `Comentario guardado en el ${nombreAcarreo(l)}.` : `Comentario borrado del ${nombreAcarreo(l)}.`);
+      cerrar();
     } catch (err) {
       console.error(err);
-      alert(`No se pudo cambiar el estado: ${err.message}`);
-      b.disabled = false;
+      alert(`No se pudo guardar: ${err.message}`);
+      bGuardar.disabled = false;
     }
   });
-  return [b];
+  bCancelar.addEventListener("click", cerrar);
+  acciones.append(bGuardar, bCancelar);
+  caja.append(label, acciones);
+  setTimeout(() => txt.focus());
+  return caja;
 }
 
 const avisos = listaAvisos(lista, {
@@ -240,8 +301,10 @@ const avisos = listaAvisos(lista, {
   editor: editorRecepcion,
   // Los acarreos en ruta se modifican en el formulario de arriba; los de pallets, en la fila.
   onModificar: (l) => (l.pallets ? false : empezarEdicion(l)),
-  textoModificar: (l) => (esAcarreoRuta(l) && l.eta == null ? "Poner ubicación" : "Modificar"),
-  acciones: botonParado,
+  textoModificar: (l) =>
+    l.pallets ? "✏️ Cambiar cantidad de pallets" : l.eta == null ? "📍 Poner ubicación" : "📍 Cambiar ubicación o patente",
+  acciones: accionesAcarreo,
+  menu: true,
   onEliminar: async (l) => {
     await eliminarLlegada(l.id);
     if (editando?.id === l.id) terminarEdicion();

@@ -65,15 +65,17 @@ export function boton(texto, clase = "boton-chico", tipo = "button") {
 /**
  * Lista de avisos con Modificar / Eliminar. `editor(l, cerrar)` abre un formulario en la fila;
  * o bien `onModificar(l)` para manejar la modificación en otro lado (si devuelve false, se usa `editor`).
- * Opcionales: `textoModificar(l)` cambia el texto del botón y `acciones(l)` agrega botones antes de él.
+ * Opcionales: `textoModificar(l)` cambia el texto del botón; `acciones(l, abrirEditor)` agrega botones antes de él
+ * (`abrirEditor(crear)` reemplaza la fila por `crear(l, cerrar)`); `menu: true` junta los botones en un desplegable.
  */
-export function listaAvisos(ul, { vacio, titulo, detalle, editor, onModificar, onEliminar, textoModificar, acciones: extra }) {
+export function listaAvisos(ul, { vacio, titulo, detalle, editor, onModificar, onEliminar, textoModificar, acciones: extra, menu = false }) {
   let items = [];
   let editando = null;
 
   function render() {
-    // No interrumpir una edición abierta (salvo que el aviso haya desaparecido).
+    // No interrumpir una edición ni un menú abiertos (salvo que el aviso haya desaparecido).
     if (editando && items.some((l) => l.id === editando)) return;
+    if (ul.querySelector(".menu-acciones[open]")) return;
     editando = null;
     ul.replaceChildren(...(items.length ? items.map(fila) : [el("li", "vacio", vacio)]));
   }
@@ -82,19 +84,21 @@ export function listaAvisos(ul, { vacio, titulo, detalle, editor, onModificar, o
     const li = el("li", "aviso");
     const info = el("div", "info");
     info.append(el("strong", null, titulo(l)), el("span", "detalle", detalle(l)));
-    const acciones = el("div", "acciones");
-    const bMod = boton(textoModificar?.(l) ?? "Modificar");
-    const bEli = boton("Eliminar", "boton-chico peligro");
-    bMod.addEventListener("click", () => {
-      if (onModificar && onModificar(l) !== false) return;
+    const abrirEditor = (crear) => {
       editando = l.id;
       li.classList.add("editando");
       li.replaceChildren(
-        editor(l, () => {
+        crear(l, () => {
           editando = null;
           render();
         })
       );
+    };
+    const bMod = boton(textoModificar?.(l) ?? "Modificar");
+    const bEli = boton(menu ? "🗑 Eliminar" : "Eliminar", "boton-chico peligro");
+    bMod.addEventListener("click", () => {
+      if (onModificar && onModificar(l) !== false) return;
+      abrirEditor(editor);
     });
     bEli.addEventListener("click", async () => {
       if (!confirm(`¿Eliminar el aviso "${titulo(l)}"?`)) return;
@@ -107,8 +111,8 @@ export function listaAvisos(ul, { vacio, titulo, detalle, editor, onModificar, o
         bEli.disabled = false;
       }
     });
-    acciones.append(...(extra?.(l) ?? []), bMod, bEli);
-    li.append(info, acciones);
+    const botones = [...(extra?.(l, abrirEditor) ?? []), bMod, bEli];
+    li.append(info, menu ? menuAcciones(botones, render) : acciones(botones));
     return li;
   }
 
@@ -120,3 +124,33 @@ export function listaAvisos(ul, { vacio, titulo, detalle, editor, onModificar, o
     render,
   };
 }
+
+function acciones(botones) {
+  const caja = el("div", "acciones");
+  caja.append(...botones);
+  return caja;
+}
+
+/** Botón "Acciones ▾" que despliega los botones uno debajo del otro. Al cerrarse, llama a `alCerrar`. */
+function menuAcciones(botones, alCerrar) {
+  const d = el("details", "menu-acciones");
+  const s = el("summary", "boton-chico", "Acciones ▾");
+  const lista = el("div", "menu-lista");
+  for (const b of botones) {
+    b.classList.add("item-menu");
+    // Al elegir una opción, el menú se cierra (la acción ya se lanzó con su propio listener).
+    b.addEventListener("click", () => (d.open = false));
+    lista.append(b);
+  }
+  d.append(s, lista);
+  d.addEventListener("toggle", () => {
+    if (d.open) document.querySelectorAll(".menu-acciones[open]").forEach((o) => o !== d && (o.open = false));
+    else setTimeout(alCerrar); // aplicar cambios que llegaron mientras estaba abierto
+  });
+  return d;
+}
+
+// Clic fuera de un menú de acciones lo cierra.
+document.addEventListener("click", (e) => {
+  for (const d of document.querySelectorAll(".menu-acciones[open]")) if (!d.contains(e.target)) d.open = false;
+});
