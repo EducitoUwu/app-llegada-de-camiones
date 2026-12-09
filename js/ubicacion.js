@@ -122,6 +122,8 @@ export function selectorUbicacion({ mapaId, input, btnBuscar, msg, textoBoton, s
       return punto;
     },
     limpiar,
+    /** Recalcula el tamaño del mapa (cuando estaba oculto, ej. en otra pestaña). */
+    refrescar: () => mapa.invalidateSize(),
     listoParaCalcular,
     calcular,
   };

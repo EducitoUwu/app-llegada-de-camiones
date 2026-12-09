@@ -12,7 +12,26 @@ avisoDemo();
 const botones = document.getElementById("botones");
 const msg = document.getElementById("mensaje");
 const lista = document.getElementById("lista");
+const msgLista = document.getElementById("mensaje-lista");
 document.getElementById("minutos-cl").textContent = CONFIG.minutosCL;
+
+// ============================================================ Pestañas (CL / otra ciudad / Excel / camiones)
+const pestanas = [...document.querySelectorAll(".pestanas [role=tab]")];
+const HASH = { "panel-cl": "cl", "panel-ruta": "ciudad", "panel-reporte": "excel", "panel-lista": "camiones" };
+let alMostrar = {}; // panel → función a ejecutar al mostrarlo
+
+function mostrarPanel(id, { enfocar = false } = {}) {
+  for (const t of pestanas) {
+    const activa = t.dataset.panel === id;
+    t.setAttribute("aria-selected", activa);
+    t.classList.toggle("activa", activa);
+    document.getElementById(t.dataset.panel).hidden = !activa;
+  }
+  history.replaceState(null, "", `#${HASH[id]}`);
+  alMostrar[id]?.();
+  if (enfocar) document.querySelector(".pestanas").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+pestanas.forEach((t) => t.addEventListener("click", () => mostrarPanel(t.dataset.panel)));
 
 async function enviar(pallets, b) {
   const todos = botones.querySelectorAll("button");
@@ -59,6 +78,8 @@ const ubic = selectorUbicacion({
   textoBoton: "Calcular y enviar", sufijo: ", Chile", zoom: 6,
 });
 
+alMostrar["panel-ruta"] = () => ubic.refrescar();
+
 let editando = null; // aviso de acarreo que se está modificando, o null
 
 const nombreAcarreo = (l) => `acarreo ${l.patente ?? `que venía de ${l.origen}`}`;
@@ -78,6 +99,7 @@ function empezarEdicion(l) {
   cajaEditando.hidden = false;
   btn.textContent = l.eta == null ? "Calcular y guardar" : "Guardar cambios";
   mensaje(msgRuta, "");
+  mostrarPanel("panel-ruta");
   form.scrollIntoView({ behavior: "smooth", block: "start" });
   inUbicacion.focus({ preventScroll: true });
 }
@@ -98,7 +120,14 @@ document.getElementById("cancelar-edicion").addEventListener("click", () => {
   terminarEdicion();
   limpiarForm();
   mensaje(msgRuta, "");
+  mostrarPanel("panel-lista", { enfocar: true });
 });
+
+/** Tras guardar un camión que se estaba modificando, vuelve a la lista con el mensaje. */
+function volverALista(texto) {
+  mensaje(msgLista, texto);
+  mostrarPanel("panel-lista", { enfocar: true });
+}
 
 // Si la patente ya tiene un acarreo (por ejemplo, cargado del reporte), se completa ese mismo.
 function mostrarInfoPatente() {
@@ -153,10 +182,9 @@ form.addEventListener("submit", async (e) => {
     const anterior = editando ?? acarreoDePatente(datos, patente);
     if (anterior) await actualizarLlegada(anterior.id, aviso);
     else await agregarLlegada({ tipo: "recepcion", ...aviso });
-    mensaje(
-      msgRuta,
-      `Acarreo${patente ? ` ${patente}` : ""} ${anterior ? "guardado" : "enviado"}: se recepciona aprox. a las ${hora(eta)} (${duracion(minutos)}${km ? `, ${Math.round(km)} km` : ""}).`
-    );
+    const resultado = `Acarreo${patente ? ` ${patente}` : ""} ${anterior ? "guardado" : "enviado"}: se recepciona aprox. a las ${hora(eta)} (${duracion(minutos)}${km ? `, ${Math.round(km)} km` : ""}).`;
+    if (editando) volverALista(resultado);
+    else mensaje(msgRuta, resultado);
     terminarEdicion();
     limpiarForm();
   } catch (err) {
@@ -172,7 +200,7 @@ async function guardarSinRuta(patente) {
   btn.disabled = true;
   try {
     await actualizarLlegada(editando.id, { patente, comentario: inComentario.value.trim() });
-    mensaje(msgRuta, `Cambios guardados en el ${nombreAcarreo({ ...editando, patente })} (la hora estimada no cambia).`);
+    volverALista(`Cambios guardados en el ${nombreAcarreo({ ...editando, patente })} (la hora estimada no cambia).`);
     terminarEdicion();
     limpiarForm();
   } catch (err) {
@@ -196,7 +224,7 @@ function editorRecepcion(l, cerrar) {
       b.disabled = true;
       try {
         await actualizarLlegada(l.id, { pallets: n });
-        mensaje(msg, `Aviso modificado a ${n} pallets.`);
+        mensaje(msgLista, `Aviso modificado a ${n} pallets.`);
         cerrar();
       } catch (err) {
         console.error(err);
@@ -238,7 +266,7 @@ function accionesAcarreo(l, abrirEditor) {
       try {
         await (l.parado ? reanudar(l) : parar(l));
         const n = `El ${nombreAcarreo(l)}`;
-        mensaje(msgRuta, l.parado ? `${n} sigue en ruta.` : `${n} quedó parado en ruta: su contador se detuvo.`);
+        mensaje(msgLista, l.parado ? `${n} sigue en ruta.` : `${n} quedó parado en ruta: su contador se detuvo.`);
       } catch (err) {
         console.error(err);
         alert(`No se pudo cambiar el estado: ${err.message}`);
@@ -275,7 +303,7 @@ function editorComentario(l, cerrar) {
     try {
       const comentario = txt.value.trim();
       await actualizarLlegada(l.id, { comentario });
-      mensaje(msgRuta, comentario ? `Comentario guardado en el ${nombreAcarreo(l)}.` : `Comentario borrado del ${nombreAcarreo(l)}.`);
+      mensaje(msgLista, comentario ? `Comentario guardado en el ${nombreAcarreo(l)}.` : `Comentario borrado del ${nombreAcarreo(l)}.`);
       cerrar();
     } catch (err) {
       console.error(err);
@@ -308,7 +336,7 @@ const avisos = listaAvisos(lista, {
   onEliminar: async (l) => {
     await eliminarLlegada(l.id);
     if (editando?.id === l.id) terminarEdicion();
-    mensaje(l.pallets ? msg : msgRuta, l.pallets ? `Aviso de ${l.pallets} pallets eliminado.` : "Acarreo eliminado.");
+    mensaje(msgLista, l.pallets ? `Aviso de ${l.pallets} pallets eliminado.` : "Acarreo eliminado.");
   },
 });
 
@@ -374,9 +402,9 @@ btnCrear.addEventListener("click", async () => {
   try {
     const { nuevos, actualizados } = await importarReporte(reporte, datos);
     cerrarReporte();
-    mensaje(
-      msgReporte,
-      `Listo: ${nuevos} acarreo${nuevos === 1 ? "" : "s"} creado${nuevos === 1 ? "" : "s"}${actualizados ? ` y ${actualizados} actualizado${actualizados === 1 ? "" : "s"}` : ""}. Ahora pon la ubicación de cada uno en «Avisos enviados».`
+    mensaje(msgReporte, "");
+    volverALista(
+      `Listo: ${nuevos} acarreo${nuevos === 1 ? "" : "s"} creado${nuevos === 1 ? "" : "s"}${actualizados ? ` y ${actualizados} actualizado${actualizados === 1 ? "" : "s"}` : ""}. Ahora pon la ubicación de cada uno con «Acciones ▾ → Poner ubicación».`
     );
   } catch (err) {
     console.error(err);
@@ -398,10 +426,12 @@ function actualizarPatentes(lista) {
   );
 }
 
+const cuenta = document.getElementById("cuenta-camiones");
 let datos = [];
 const render = () => {
   const rcp = vigentes(datos).filter((l) => l.tipo === "recepcion");
   avisos.actualizar(rcp);
+  cuenta.textContent = rcp.length || "";
   actualizarPatentes(rcp.filter(esAcarreoRuta));
 };
 suscribirLlegadas((d) => {
@@ -409,3 +439,7 @@ suscribirLlegadas((d) => {
   render();
 });
 setInterval(render, 30_000);
+
+// Pestaña inicial: la del link (#cl, #ciudad, #excel, #camiones) o «Desde el CL».
+const inicial = Object.keys(HASH).find((id) => `#${HASH[id]}` === location.hash) ?? "panel-cl";
+mostrarPanel(inicial);

@@ -337,3 +337,24 @@ button.tarjeta-carga:hover { border-color: var(--verde); box-shadow: 0 6px 18px 
 .menu-lista .item-menu:hover { background: var(--verde-claro); }
 .menu-lista .item-menu.peligro { border-top: 1px solid var(--borde); border-radius: 0 0 6px 6px; margin-top: 4px; }
 .menu-lista .item-menu.peligro:hover { background: #fdf0ef; }
+
+/* ---------- Pestañas de Acarreo ---------- */
+.pestanas {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 20px 0 4px;
+  position: sticky; top: 0; z-index: 500; background: var(--fondo); padding: 6px 0;
+}
+.pestanas button {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 10px 4px; border: 1px solid var(--borde); border-radius: 12px; background: #fff;
+  font: inherit; font-size: 13px; font-weight: 600; color: var(--suave); cursor: pointer; line-height: 1.2;
+}
+.pestanas button span { font-size: 22px; }
+.pestanas button:hover { border-color: var(--verde-borde); }
+.pestanas button.activa { background: var(--verde); border-color: var(--verde); color: #fff; }
+.pestanas .cuenta:not(:empty) {
+  display: inline-block; min-width: 20px; padding: 0 6px; border-radius: 10px; margin-top: 2px;
+  background: var(--verde-claro); color: var(--verde-oscuro); font-size: 12px;
+}
+.pestanas .activa .cuenta:not(:empty) { background: #fff; }
+.panel > h2:first-child { margin-top: 16px; }
+.panel, .panel form { scroll-margin-top: 104px; }

@@ -16,19 +16,28 @@
     <h1>Acarreo</h1>
     <p class="sub">Informa los camiones que vienen a recepción en el CD.</p>
 
+    <nav class="pestanas" role="tablist" aria-label="¿Qué quieres hacer?">
+      <button type="button" role="tab" data-panel="panel-cl"><span>🏭</span>Desde el CL</button>
+      <button type="button" role="tab" data-panel="panel-ruta"><span>🚚</span>Desde otra ciudad</button>
+      <button type="button" role="tab" data-panel="panel-reporte"><span>📄</span>Cargar Excel</button>
+      <button type="button" role="tab" data-panel="panel-lista"><span>📋</span>Camiones <b id="cuenta-camiones" class="cuenta"></b></button>
+    </nav>
+
+    <section id="panel-cl" class="panel" role="tabpanel">
     <h2>Desde el Centro Logístico</h2>
     <p class="sub">Toca la cantidad de pallets del camión que sale. Llega al CD en ~<span id="minutos-cl"></span> min.</p>
     <div id="botones" class="botones"></div>
     <p id="mensaje" class="mensaje" role="status"></p>
+    </section>
 
-    <h2>Desde otra ciudad</h2>
-    <p class="sub">Camión de acarreo en ruta (por ejemplo, desde Santiago): pon dónde viene y se calcula a qué hora se recepciona en el CD.</p>
-
+    <section id="panel-reporte" class="panel" role="tabpanel" hidden>
+    <h2>Cargar el reporte diario de tránsito</h2>
+    <p class="sub">Sube el Excel que llega cada día con los camiones en ruta y se crean todos de una vez.</p>
     <div class="tarjeta-form reporte">
       <div class="campo">
-        <label for="reporte">Cargar el reporte diario de tránsito <span class="opcional">(Excel)</span></label>
+        <label for="reporte">Archivo del reporte <span class="opcional">(Excel)</span></label>
         <input id="reporte" type="file" accept=".xlsx,.xls,.xlsm" />
-        <p class="nota">Se crea un acarreo por cada camión del reporte, con sus OCA y productos. Después, en «Avisos enviados», toca «Poner ubicación» en cada uno.</p>
+        <p class="nota">Se crea un acarreo por cada camión del reporte, con sus OCA y productos. Después, en la pestaña «Camiones», usa «Acciones ▾ → Poner ubicación» en cada uno.</p>
       </div>
       <div id="reporte-vista" hidden>
         <ul id="reporte-lista" class="lista lista-reporte"></ul>
@@ -39,6 +48,11 @@
       </div>
       <p id="mensaje-reporte" class="mensaje" role="status"></p>
     </div>
+    </section>
+
+    <section id="panel-ruta" class="panel" role="tabpanel" hidden>
+    <h2>Desde otra ciudad</h2>
+    <p class="sub">Camión de acarreo en ruta (por ejemplo, desde Santiago): pon dónde viene y se calcula a qué hora se recepciona en el CD.</p>
     <form id="form" class="tarjeta-form" autocomplete="off">
       <div id="editando" class="editando-aviso" hidden>
         <span id="editando-texto"></span>
@@ -71,9 +85,14 @@
       <button id="enviar" class="boton-principal" type="submit">Calcular y enviar</button>
       <p id="mensaje-ruta" class="mensaje" role="status"></p>
     </form>
+    </section>
 
-    <h2>Avisos enviados <a class="enlace-detalle" href="acarreo-detalle.html">Ver detalle de carga →</a></h2>
+    <section id="panel-lista" class="panel" role="tabpanel" hidden>
+    <h2>Camiones informados <a class="enlace-detalle" href="acarreo-detalle.html">Ver detalle de carga →</a></h2>
+    <p class="sub">Toca «Acciones ▾» en un camión para ponerle ubicación, comentarios, marcarlo parado en ruta o eliminarlo.</p>
+    <p id="mensaje-lista" class="mensaje" role="status"></p>
     <ul id="lista" class="lista"></ul>
+    </section>
   </main>
   <script type="module" src="js/cl.js"></script>
 </body>

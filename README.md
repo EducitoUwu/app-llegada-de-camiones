@@ -101,7 +101,10 @@ sin ese archivo las barreras se simulan. Al editar un archivo basta con recargar
 
 ## Acarreo: reporte de tránsito y parado en ruta
 
-- **Reporte diario de tránsito** (Excel, hoja `MB5T`): en Acarreo → «Cargar el reporte diario de tránsito». Se agrupa por patente
+- La página está separada en pestañas: **Desde el CL**, **Desde otra ciudad**, **Cargar Excel** y **Camiones** (la lista
+  con el menú de acciones). Se puede enlazar directo a una con `cl.html#cl`, `#ciudad`, `#excel` o `#camiones`.
+
+- **Reporte diario de tránsito** (Excel, hoja `MB5T`): en Acarreo → pestaña «Cargar Excel». Se agrupa por patente
   (un camión puede traer varias OCA) y se crea un acarreo **sin ubicación** por camión con sus productos. Las filas sin patente
   (ej. `NORMALIZACIÓN`) se omiten. Luego se toca «Poner ubicación» en cada uno. Si se vuelve a subir el reporte, los camiones
   que ya estaban solo se actualizan. Un acarreo sin ubicación desaparece solo a las `horasAcarreoSinUbicacion` (72 h).
